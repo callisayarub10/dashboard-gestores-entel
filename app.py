@@ -1,0 +1,509 @@
+import os
+import io
+import re
+import streamlit as st
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+from etl_estrella import cargar_esquema_estrella, CARPETA_DATOS
+
+st.set_page_config(page_title="Gestor Reportes - ENTEL La Paz", layout="wide", page_icon="📊")
+
+st.markdown("""
+<meta name="google" content="notranslate">
+<style>
+    .stApp { background-color: #F3F6F9; color: #1E293B; }
+    section[data-testid="stSidebar"] { background: linear-gradient(180deg, #3B1C78 0%, #240E52 100%); }
+    section[data-testid="stSidebar"] * { color: #FFFFFF !important; }
+    section[data-testid="stSidebar"] input { color: #1E293B !important; background-color: #FFFFFF !important; }
+    section[data-testid="stFileUploader"] section, section[data-testid="stFileUploader"] section * { color: #1E293B !important; }
+    section[data-testid="stSidebar"] .stButton>button {
+        background-color: rgba(255, 255, 255, 0.1) !important;
+        color: #FFFFFF !important; border: 1px solid rgba(255,255,255,0.2) !important;
+        border-radius: 8px; text-align: left; justify-content: flex-start; font-weight: 500;
+    }
+    section[data-testid="stSidebar"] .stButton>button:hover { background-color: rgba(255, 255, 255, 0.25) !important; }
+    .entel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 16px; }
+    .entel-banner {
+        background: linear-gradient(90deg, #3B1C78 0%, #5B21B6 100%);
+        border-radius: 12px 28px 28px 12px; padding: 16px 28px; flex-grow: 1;
+        box-shadow: 0 4px 10px rgba(59, 28, 120, 0.18);
+    }
+    .entel-banner-title { color: #FFFFFF !important; font-size: 25px; font-weight: 900; margin: 0; font-family: 'Segoe UI', sans-serif; }
+    .entel-banner-sub { color: #E9D5FF !important; font-size: 12px; margin-top: 3px; font-weight: 500; }
+    .entel-logo { color: #3B1C78; font-size: 46px; font-weight: 900; letter-spacing: -2px; font-family: 'Trebuchet MS', sans-serif; padding-right: 15px; line-height: 1; }
+    div.stDownloadButton > button { background-color: #16A34A !important; color: #FFFFFF !important; border: none !important; border-radius: 6px !important; font-weight: 600 !important; padding: 8px 16px !important; }
+    div.stDownloadButton > button:hover { background-color: #15803D !important; }
+    .corp-table-card { background-color: #FFFFFF; border-radius: 12px; padding: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); border: 1px solid #E2E8F0; overflow-x: auto; width: 100%; margin-top: 10px; }
+    table.corp-table { width: 100%; border-collapse: collapse; font-family: 'Segoe UI', sans-serif; font-size: 13px; }
+    table.corp-table th { background-color: #F4F5F8; color: #64748B; font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; text-align: center; padding: 14px 12px; border-bottom: 1px solid #E2E8F0; }
+    table.corp-table td { padding: 13px 12px; border-bottom: 1px solid #F1F5F9; color: #334155; text-align: center; font-weight: 500; }
+    table.corp-table tr:hover { background-color: #F8FAFC; }
+    .td-bold { font-weight: 700 !important; color: #0F172A !important; }
+    .pill-green { background-color: #DCFCE7; color: #15803D; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 12px; }
+    .pill-yellow { background-color: #FEF3C7; color: #B45309; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 12px; }
+    .pill-red { background-color: #FEE2E2; color: #B91C1C; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 12px; cursor: help; }
+    .pill-blue { background-color: #E0E7FF; color: #3730A3; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 12px; }
+    .brand-box { background-color: rgba(255, 255, 255, 0.12); padding: 12px; border-radius: 12px; text-align: center; margin-bottom: 12px; border: 1px solid rgba(255,255,255,0.2); }
+    .brand-title { font-size: 19px; font-weight: 800; color: #FFFFFF !important; margin: 0; }
+    .brand-sub { font-size: 10px; color: #E9D5FF !important; margin-top: 3px; }
+    div[data-testid="stExpander"] { background-color: rgba(255, 255, 255, 0.07) !important; border-radius: 10px !important; border: 1px solid rgba(255,255,255,0.15) !important; }
+    div[data-testid="stExpander"] summary { background-color: transparent !important; color: #FFFFFF !important; }
+    .perfil-footer { background-color: rgba(0, 0, 0, 0.3); padding: 12px; border-radius: 10px; margin-top: 15px; }
+    .avatar-ro { background-color: #7C3AED; color: white; width: 38px; height: 38px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: bold; margin-right: 10px; }
+    .kpi-card { background-color: #FFFFFF; padding: 14px; border-radius: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.05); border-top: 4px solid #4A148C; height: 100%; }
+    .kpi-title { font-size: 10px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; }
+    .kpi-value { font-size: 24px; font-weight: 800; color: #0F172A; margin: 5px 0; }
+    .kpi-sub { font-size: 11px; color: #475569; border-top: 1px solid #F1F5F9; padding-top: 6px; margin-top: 4px; }
+    .kpi-green { color: #16A34A; font-weight: 700; }
+    .kpi-red { color: #DC2626; font-weight: 700; }
+</style>
+""", unsafe_allow_html=True)
+
+@st.cache_data
+def obtener_datos():
+    return cargar_esquema_estrella()
+
+dim_gestores, fact_ventas, fact_pendientes, fact_mora, huerfanos = obtener_datos()
+
+if "autenticado" not in st.session_state:
+    st.session_state.autenticado = False
+    st.session_state.rol = None
+    st.session_state.usuario = None
+    st.session_state.iniciales = "RO"
+if "modulo_activo" not in st.session_state:
+    st.session_state.modulo_activo = "Semáforo de Posiciones"
+if not st.session_state.autenticado:
+    col1, col2, col3 = st.columns([1, 1.3, 1])
+    with col2:
+        st.title("🔐 Gestor Reportes")
+        st.caption("Elaborado por Ing. Ruben Omar Callisaya Marquez")
+        user_input = st.text_input("Usuario (ruben, danilo, arturo, ross o nombre de gestor)").strip().upper()
+        pass_input = st.text_input("Contraseña", type="password").strip()
+        if st.button("Ingresar al Sistema", use_container_width=True):
+            profesionales = dim_gestores["PROFESIONAL"].unique().tolist()
+            gestores_set = set(dim_gestores["EDV_LIMPIO"])
+
+            if user_input in ["ADMIN", "RUBEN", "RUBEN OMAR CALLISAYA"] and pass_input == "admin2026":
+                st.session_state.autenticado, st.session_state.rol = True, "ADMIN"
+                st.session_state.usuario, st.session_state.iniciales = "Ruben Omar Callisaya", "RO"
+                st.rerun()
+            elif (user_input == "DANILO" or user_input.startswith("DANILO ")) and pass_input == "admin2026":
+                st.session_state.autenticado, st.session_state.rol = True, "ADMIN"
+                st.session_state.usuario, st.session_state.iniciales = "Danilo (Jefatura)", "DN"
+                st.rerun()
+            elif user_input in profesionales and pass_input == "1234":
+                st.session_state.autenticado, st.session_state.rol = True, "PROFESIONAL"
+                st.session_state.usuario, st.session_state.iniciales = user_input, user_input[:2]
+                st.rerun()
+            elif user_input in gestores_set and pass_input == "1234":
+                st.session_state.autenticado, st.session_state.rol = True, "GESTOR"
+                st.session_state.usuario, st.session_state.iniciales = user_input, user_input[:2]
+                st.rerun()
+            else:
+                st.error("Usuario o contraseña incorrectos.")
+    st.stop()
+
+with st.sidebar:
+    st.markdown("""
+    <div style="display:flex; justify-content:center; margin-bottom:10px;">
+        <svg width="130" height="140" viewBox="0 0 200 220" xmlns="http://w3.org">
+            <polygon points="100,8 188,58 188,162 100,212 12,162 12,58" fill="#2A0835" stroke="#E9D5FF" stroke-width="5"/>
+            <polygon points="100,18 179,63 179,157 100,202 21,157 21,63" fill="none" stroke="#FFFFFF" stroke-width="2" opacity="0.5"/>
+            <rect x="65" y="102" width="8" height="12" fill="#FFFFFF" rx="1"/>
+            <rect x="78" y="94" width="8" height="20" fill="#FFFFFF" rx="1"/>
+            <rect x="91" y="84" width="8" height="30" fill="#FFFFFF" rx="1"/>
+            <rect x="104" y="72" width="8" height="42" fill="#FFFFFF" rx="1"/>
+            <rect x="117" y="58" width="8" height="56" fill="#FFFFFF" rx="1"/>
+            <path d="M58,112 L112,48 L96,48 L124,34 L126,64 L118,54 L66,114 Z" fill="#FFFFFF"/>
+            <path d="M45,76 Q75,66 105,82 T155,74" fill="none" stroke="#E9D5FF" stroke-width="3"/>
+            <path d="M42,84 Q75,74 105,90 T158,82" fill="none" stroke="#FFFFFF" stroke-width="2.5"/>
+            <text x="100" y="148" fill="#FFFFFF" font-family="Arial Black, sans-serif" font-size="34" font-weight="900" text-anchor="middle" letter-spacing="2">ENTEL</text>
+            <text x="100" y="170" fill="#E9D5FF" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" text-anchor="middle" letter-spacing="4">GESTORES</text>
+        </svg>
+    </div>
+    <div class="brand-box">
+        <div class="brand-title">📊 Gestor Reportes</div>
+        <div class="brand-sub">Elaborado por Ing. Ruben Omar Callisaya Marquez</div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    busq_menu = st.text_input("🔍 Buscar dashboard...", placeholder="Filtrar menú...")
+    with st.expander("📊 DASHBOARDS | Hogar", expanded=True):
+        for etiq, clv in [
+            ("🚦 Semáforo de Posiciones", "Semáforo de Posiciones"),
+            ("📈 Ventas Conectadas FTTH", "Ventas Conectadas"),
+            ("⏳ Pendientes y Seguimiento", "Pendientes y Seguimiento"),
+            ("💳 Cartera y Mora FTTH", "Cartera y Mora")
+        ]:
+            if not busq_menu or busq_menu.lower() in etiq.lower():
+                if st.button(etiq, key=f"btn_{clv}", use_container_width=True):
+                    st.session_state.modulo_activo = clv
+
+    dias_restantes = st.number_input("Días hábiles restantes:", min_value=1, max_value=31, value=10)
+
+    if st.session_state.rol == "ADMIN":
+        with st.expander("🔄 Actualizar Bases Excel"):
+            archivos_subidos = st.file_uploader("Subir Excel del día", type=["xlsx", "xls"], accept_multiple_files=True)
+            if archivos_subidos and st.button("Guardar y Refrescar", use_container_width=True):
+                for arch in archivos_subidos:
+                    with open(os.path.join(CARPETA_DATOS, arch.name), "wb") as f:
+                        f.write(arch.getbuffer())
+                st.cache_data.clear()
+                st.rerun()
+
+    perfil_sub = "ADMINISTRADOR GENERAL" if st.session_state.rol == "ADMIN" else f"PERFIL: {st.session_state.rol}"
+    st.markdown(f'<div class="perfil-footer"><div style="display:flex; align-items:center;"><div class="avatar-ro">{st.session_state.iniciales}</div><div><div style="font-weight:bold; font-size:13px;">{st.session_state.usuario}</div><div style="font-size:10px; color:#C4B5FD;">{perfil_sub}</div></div></div></div>', unsafe_allow_html=True)
+    if st.button("🚪 Cerrar Sesión", use_container_width=True):
+        st.session_state.autenticado = False
+        st.rerun()
+
+st.markdown("""
+<div class="entel-header notranslate" translate="no">
+    <div class="entel-banner">
+        <div class="entel-banner-title">DASHBOARD COMERCIAL - GESTORES LA PAZ</div>
+        <div class="entel-banner-sub">Control de Ventas, Instalaciones y Mora</div>
+    </div>
+    <div class="entel-logo">entel</div>
+</div>
+""", unsafe_allow_html=True)
+with st.container(border=True):
+    f1, f2, f3, f4 = st.columns(4)
+    with f1:
+        if st.session_state.rol == "ADMIN":
+            prof_sel = st.selectbox("Profesional Asignado", ["TODOS"] + sorted(dim_gestores["PROFESIONAL"].unique().tolist()))
+        elif st.session_state.rol == "PROFESIONAL":
+            prof_sel = st.selectbox("Profesional Asignado", [st.session_state.usuario])
+        else:
+            prof_sel = None
+
+    dim_filtrada = dim_gestores.copy()
+    if st.session_state.rol == "GESTOR":
+        dim_filtrada = dim_filtrada[dim_filtrada["EDV_LIMPIO"] == st.session_state.usuario]
+    elif prof_sel and prof_sel != "TODOS":
+        dim_filtrada = dim_filtrada[dim_filtrada["PROFESIONAL"] == prof_sel]
+
+    with f2:
+        if st.session_state.rol != "GESTOR":
+            gestor_sel = st.selectbox("Nombre Gestor", ["TODOS"] + sorted(dim_filtrada["EDV_LIMPIO"].unique().tolist()))
+            if gestor_sel != "TODOS":
+                dim_filtrada = dim_filtrada[dim_filtrada["EDV_LIMPIO"] == gestor_sel]
+        else:
+            st.text_input("Nombre Gestor", value=st.session_state.usuario, disabled=True)
+
+    with f3:
+        busq_cuenta = st.text_input("Cuenta / Solicitud", placeholder="Ej. 8349287...")
+    with f4:
+        busq_texto = st.text_input("Localidad / Cliente / NAP", placeholder="Ej. EL ALTO, LA PAZ...")
+
+gestores_activos = set(dim_filtrada["EDV_LIMPIO"])
+mapa_edv_prof = dict(zip(dim_gestores["EDV_LIMPIO"], dim_gestores["PROFESIONAL"]))
+v_filt = fact_ventas[fact_ventas["EDV_LIMPIO"].isin(gestores_activos)].copy()
+p_filt = fact_pendientes[fact_pendientes["EDV_LIMPIO"].isin(gestores_activos)].copy() if not fact_pendientes.empty else pd.DataFrame()
+m_filt = fact_mora[fact_mora["EDV_LIMPIO"].isin(gestores_activos)].copy() if not fact_mora.empty else pd.DataFrame()
+
+def limpiar_telefono(val):
+    s = str(val).strip()
+    if "@" in s or not any(ch.isdigit() for ch in s) or s.lower() in ["nan", "none", ""]:
+        return "0"
+    digitos = re.sub(r"\D", "", s)
+    return digitos if len(digitos) >= 6 else "0"
+
+def traducir_tarea(tarea):
+    t = str(tarea).strip()
+    mapa_tareas = {
+        "ANALYZE REJECTION": "Analizar Rechazo",
+        "INSTALL REPORT CHECK": "Revisión Reporte Instalación",
+        "EDIT INSTALL REPORT": "Editar Reporte Instalación",
+        "APPOINTMENT": "Cita Programada",
+        "INSTALL": "En Instalación",
+        "CANCEL": "Cancelado",
+        "WAIT": "En Espera",
+        "CHECK": "Verificación"
+    }
+    t_up = t.upper()
+    for eng, esp in mapa_tareas.items():
+        if eng in t_up:
+            return esp
+    return t
+
+def render_tabla_corporativa(df, nombre_excel, reglas_pildora=None, cols_negrita=None, tooltips_df=None):
+    buffer = io.BytesIO()
+    with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
+        df.to_excel(writer, index=False)
+    st.download_button(label=f"📗 Descargar Excel ({len(df)} registros)", data=buffer.getvalue(), file_name=nombre_excel, mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+    if df.empty:
+        st.info("No hay registros disponibles para los filtros seleccionados.")
+        return
+
+    reglas_pildora = reglas_pildora or {}
+    cols_negrita = set(cols_negrita or [])
+    filas_html = ['<div class="corp-table-card notranslate" translate="no"><table class="corp-table"><thead><tr>']
+    for col in df.columns:
+        filas_html.append(f"<th>{col}</th>")
+    filas_html.append("</tr></thead><tbody>")
+
+    for idx, row in df.iterrows():
+        filas_html.append("<tr>")
+        for col in df.columns:
+            val = str(row[col]) if pd.notna(row[col]) else "-"
+            tip = ""
+            if tooltips_df is not None and col in tooltips_df.columns:
+                t_val = tooltips_df.loc[idx, col]
+                if t_val:
+                    tip = f' title="{t_val}"'
+            if col in reglas_pildora:
+                clase = reglas_pildora[col](val)
+                filas_html.append(f'<td><span class="{clase}"{tip}>{val}</span></td>')
+            elif col in cols_negrita:
+                filas_html.append(f'<td class="td-bold"{tip}>{val}</td>')
+            else:
+                filas_html.append(f"<td{tip}>{val}</td>")
+        filas_html.append("</tr>")
+    filas_html.append("</tbody></table></div>")
+    st.markdown("".join(filas_html), unsafe_allow_html=True)
+mod = st.session_state.modulo_activo
+
+if mod == "Semáforo de Posiciones":
+    meta_total = int(dim_filtrada["OBJETIVO"].sum())
+    conectadas_total = len(v_filt)
+    pendientes_total = len(p_filt)
+    cumplimiento = (conectadas_total / meta_total * 100) if meta_total > 0 else 0
+    faltante = max(0, meta_total - conectadas_total)
+    nec_diaria = round(faltante / dias_restantes, 1)
+    gestores_activos_venta = v_filt["EDV_LIMPIO"].nunique()
+
+    c1, c2, c3, c4, c5, c6 = st.columns(6)
+    c1.markdown(f'<div class="kpi-card"><div class="kpi-title">🎯 OBJETIVO MES</div><div class="kpi-value">{meta_total:,}</div><div class="kpi-sub">Faltante: <span class="kpi-red">{faltante:,}</span></div></div>', unsafe_allow_html=True)
+    c2.markdown(f'<div class="kpi-card"><div class="kpi-title">✅ VENTAS CONECTADAS</div><div class="kpi-value">{conectadas_total:,}</div><div class="kpi-sub">Cuentas únicas FTTH</div></div>', unsafe_allow_html=True)
+    c3.markdown(f'<div class="kpi-card"><div class="kpi-title">📈 % CUMPLIMIENTO</div><div class="kpi-value">{cumplimiento:.1f}%</div><div class="kpi-sub">Estado: <span class="{"kpi-green" if cumplimiento>=90 else "kpi-red"}">{"ÓPTIMO" if cumplimiento>=90 else "EN SEGUIMIENTO"}</span></div></div>', unsafe_allow_html=True)
+    c4.markdown(f'<div class="kpi-card"><div class="kpi-title">⏳ PENDIENTES</div><div class="kpi-value">{pendientes_total:,}</div><div class="kpi-sub">Tendencia: <b>{conectadas_total + pendientes_total:,}</b></div></div>', unsafe_allow_html=True)
+    c5.markdown(f'<div class="kpi-card"><div class="kpi-title">⚡ NECESIDAD DIARIA</div><div class="kpi-value">{nec_diaria}</div><div class="kpi-sub">Restan <b>{dias_restantes}</b> días</div></div>', unsafe_allow_html=True)
+    c6.markdown(f'<div class="kpi-card"><div class="kpi-title">👥 GESTORES ACTIVOS</div><div class="kpi-value">{gestores_activos_venta}/{len(dim_filtrada)}</div><div class="kpi-sub">Prom: <b>{round(conectadas_total/max(1,gestores_activos_venta),1)}</b> vtas</div></div>', unsafe_allow_html=True)
+
+    st.markdown("<br>", unsafe_allow_html=True)
+
+    g1, g2 = st.columns([1.4, 1])
+    with g1:
+        with st.container(border=True):
+            st.markdown("**📊 Avance Diario de Ventas Conectadas**")
+            col_fecha = next((c for c in v_filt.columns if "FECHA" in c), None)
+            if col_fecha and not v_filt.empty:
+                df_dia = v_filt.copy()
+                df_dia["FECHA_DT"] = pd.to_datetime(df_dia[col_fecha], dayfirst=True, errors="coerce")
+                df_dia = df_dia.dropna(subset=["FECHA_DT"]).sort_values("FECHA_DT")
+                df_dia["DIA_TXT"] = df_dia["FECHA_DT"].dt.strftime("%d %b")
+                res_dia = df_dia.groupby(["FECHA_DT", "DIA_TXT"]).size().reset_index(name="VENTAS").sort_values("FECHA_DT")
+                fig_bar = px.bar(res_dia, x="DIA_TXT", y="VENTAS", text="VENTAS", color_discrete_sequence=["#1E3A8A"])
+                fig_bar.update_traces(textposition="outside")
+                fig_bar.update_layout(height=280, margin=dict(l=10, r=10, t=20, b=10), plot_bgcolor="white", xaxis_title="", yaxis_title="", xaxis_type="category")
+                st.plotly_chart(fig_bar, width="stretch")
+
+    with g2:
+        with st.container(border=True):
+            st.markdown("**🍩 Participación por Plan / Paquete**")
+            col_plan = next((c for c in v_filt.columns if "PAQUETE" in c or "PLAN" in c), "SERVICIO")
+            if col_plan in v_filt.columns and not v_filt.empty:
+                res_plan = v_filt[col_plan].fillna("SIN ESPECIFICAR").astype(str).value_counts().head(6).reset_index()
+                res_plan.columns = ["PLAN", "CANTIDAD"]
+                fig_donut = px.pie(res_plan, names="PLAN", values="CANTIDAD", hole=0.55, color_discrete_sequence=["#4A148C", "#10B981", "#2563EB", "#F59E0B", "#EC4899", "#06B6D4"])
+                fig_donut.update_layout(height=280, margin=dict(l=10, r=10, t=10, b=10), showlegend=True)
+                st.plotly_chart(fig_donut, width="stretch")
+
+    ventas_g = v_filt.groupby("EDV_LIMPIO").size().reset_index(name="CONECTADAS")
+    pend_g = p_filt.groupby("EDV_LIMPIO").size().reset_index(name="PENDIENTES") if not p_filt.empty else pd.DataFrame(columns=["EDV_LIMPIO", "PENDIENTES"])
+    ranking = dim_filtrada[["PROFESIONAL", "EDV_LIMPIO", "OBJETIVO"]].merge(ventas_g, on="EDV_LIMPIO", how="left").merge(pend_g, on="EDV_LIMPIO", how="left")
+    ranking = ranking.rename(columns={"EDV_LIMPIO": "GESTOR"})
+    ranking["CONECTADAS"] = ranking["CONECTADAS"].fillna(0).astype(int)
+    ranking["PENDIENTES"] = ranking["PENDIENTES"].fillna(0).astype(int)
+    ranking["OBJETIVO"] = ranking["OBJETIVO"].astype(int)
+    ranking["DIFERENCIA"] = (ranking["OBJETIVO"] - ranking["CONECTADAS"]).clip(lower=0)
+    ranking["% CUMP."] = ranking.apply(lambda r: f"{round((r['CONECTADAS'] / r['OBJETIVO'] * 100), 1)}%" if r["OBJETIVO"] > 0 else "0.0%", axis=1)
+    ranking["NEC. DIARIA"] = (ranking["DIFERENCIA"] / dias_restantes).round(1)
+    ranking["TENDENCIA"] = ranking["CONECTADAS"] + ranking["PENDIENTES"]
+    ranking = ranking.sort_values(by=["CONECTADAS", "OBJETIVO"], ascending=False).reset_index(drop=True)
+    ranking.insert(0, "POSICIÓN", ranking.index + 1)
+
+    subtab1, subtab2 = st.tabs(["👤 Por Gestor (Semáforo)", "🏢 Por Profesional"])
+    with subtab1:
+        reglas_s = {
+            "% CUMP.": lambda v: "pill-green" if float(v.replace("%","")) >= 80 else ("pill-yellow" if float(v.replace("%","")) >= 45 else "pill-red"),
+            "TENDENCIA": lambda v: "pill-blue"
+        }
+        render_tabla_corporativa(ranking, "Semaforo_Posiciones.xlsx", reglas_pildora=reglas_s, cols_negrita=["POSICIÓN", "GESTOR", "CONECTADAS"])
+    with subtab2:
+        res_prof = ranking.groupby("PROFESIONAL")[["OBJETIVO", "CONECTADAS", "DIFERENCIA", "PENDIENTES", "TENDENCIA"]].sum().reset_index()
+        res_prof["% CUMP."] = (res_prof["CONECTADAS"] / res_prof["OBJETIVO"] * 100).round(1).astype(str) + "%"
+        render_tabla_corporativa(res_prof, "Resumen_Profesional.xlsx", reglas_pildora={"% CUMP.": lambda v: "pill-green" if float(v.replace("%","")) >= 80 else "pill-yellow"}, cols_negrita=["PROFESIONAL", "CONECTADAS"])
+
+elif mod == "Ventas Conectadas":
+    st.subheader("📈 Detalle de Ventas Conectadas FTTH")
+    df_v = v_filt.copy()
+    if busq_cuenta:
+        df_v = df_v[df_v.astype(str).apply(lambda x: x.str.contains(busq_cuenta, case=False, na=False)).any(axis=1)]
+    if busq_texto:
+        df_v = df_v[df_v.astype(str).apply(lambda x: x.str.contains(busq_texto, case=False, na=False)).any(axis=1)]
+
+    df_show_v = pd.DataFrame()
+    if not df_v.empty:
+        df_v = df_v.reset_index(drop=True)
+        df_show_v["N°"] = df_v.index + 1
+        if "FECHA INSTALACIÓN" in df_v.columns: df_show_v["FECHA INSTALACIÓN"] = df_v["FECHA INSTALACIÓN"]
+        if "CUENTA" in df_v.columns: df_show_v["CUENTA"] = df_v["CUENTA"]
+        col_pl = next((c for c in ["PAQUETE", "PLAN", "NOMBRE PLAN", "OFERTA"] if c in df_v.columns), "SERVICIO")
+        if col_pl in df_v.columns: df_show_v["PLAN"] = df_v[col_pl]
+        col_loc = next((c for c in ["LOCALIDAD", "CIUDAD", "DEPARTAMENTO", "ZONA"] if c in df_v.columns), None)
+        if col_loc: df_show_v["LOCALIDAD"] = df_v[col_loc]
+        df_show_v["GESTOR"] = df_v["EDV_LIMPIO"]
+
+    render_tabla_corporativa(df_show_v, "Ventas_Conectadas.xlsx", reglas_pildora={"PLAN": lambda v: "pill-blue"}, cols_negrita=["N°", "CUENTA", "GESTOR"])
+
+elif mod == "Pendientes y Seguimiento":
+    st.subheader("⏳ Pendientes y Seguimiento FTTH")
+    df_p = p_filt.copy()
+    if busq_cuenta and not df_p.empty:
+        df_p = df_p[df_p.astype(str).apply(lambda x: x.str.contains(busq_cuenta, case=False, na=False)).any(axis=1)]
+    if busq_texto and not df_p.empty:
+        df_p = df_p[df_p.astype(str).apply(lambda x: x.str.contains(busq_texto, case=False, na=False)).any(axis=1)]
+
+    df_show_p = pd.DataFrame()
+    if not df_p.empty:
+        df_p = df_p.reset_index(drop=True)
+        df_show_p["N°"] = df_p.index + 1
+        if "SOLICITUD" in df_p.columns: df_show_p["SOLICITUD"] = df_p["SOLICITUD"]
+        col_cta = next((c for c in df_p.columns if "CUENTA" in c), None)
+        if col_cta: df_show_p["CUENTA"] = df_p[col_cta]
+        col_loc_p = next((c for c in ["LOCALIDAD", "CIUDAD", "DEPARTAMENTO", "ZONA"] if c in df_p.columns), None)
+        if col_loc_p: df_show_p["LOCALIDAD"] = df_p[col_loc_p]
+        if "ESTADO_SOLICITUD" in df_p.columns: df_show_p["ESTADO"] = df_p["ESTADO_SOLICITUD"]
+        if "ULTIMA_TAREA" in df_p.columns: df_show_p["ÚLTIMA TAREA"] = df_p["ULTIMA_TAREA"].apply(traducir_tarea)
+        df_show_p["GESTOR"] = df_p["EDV_LIMPIO"]
+        if "CAJA_NAP" in df_p.columns: df_show_p["CAJA NAP"] = df_p["CAJA_NAP"]
+        if "COMENTARIO" in df_p.columns: df_show_p["COMENTARIO"] = df_p["COMENTARIO"]
+
+    render_tabla_corporativa(df_show_p, "Pendientes_Seguimiento.xlsx", reglas_pildora={"ESTADO": lambda v: "pill-yellow" if "PENDIENTE" in v.upper() else "pill-blue"}, cols_negrita=["N°", "SOLICITUD", "GESTOR"])
+elif mod == "Cartera y Mora":
+    st.subheader("💳 Control de Pago de Facturas (Mora Preventiva)")
+    df_m = m_filt.copy()
+    if busq_cuenta and not df_m.empty:
+        df_m = df_m[df_m.astype(str).apply(lambda x: x.str.contains(busq_cuenta, case=False, na=False)).any(axis=1)]
+    if busq_texto and not df_m.empty:
+        df_m = df_m[df_m.astype(str).apply(lambda x: x.str.contains(busq_texto, case=False, na=False)).any(axis=1)]
+
+    if df_m.empty:
+        st.warning("No hay registros de cartera/mora cruzados para los filtros actuales.")
+    else:
+        meses_es = {
+            "01": "Enero", "02": "Febrero", "03": "Marzo", "04": "Abril",
+            "05": "Mayo", "06": "Junio", "07": "Julio", "08": "Agosto",
+            "09": "Septiembre", "10": "Octubre", "11": "Noviembre", "12": "Diciembre"
+        }
+        def formatear_periodo(val):
+            s = re.sub(r"\D", "", str(val).strip())
+            if len(s) >= 6 and s[:4].startswith("20") and s[4:6] in meses_es:
+                return f"{meses_es[s[4:6]]} {s[:4]}"
+            return str(val).strip()
+
+        col_periodo = next((c for c in df_m.columns if any(k in c for k in ["PERIODO", "MES", "GESTION", "CICLO", "FECHA"]) and not c.startswith("FACT_") and not c.startswith("PAG_")), None)
+        if not col_periodo:
+            for c in df_m.columns:
+                if df_m[c].astype(str).str.match(r"^202\d(0[1-9]|1[0-2])").any():
+                    col_periodo = c
+                    break
+
+        if col_periodo:
+            df_m["MES_GESTION"] = df_m[col_periodo].apply(formatear_periodo)
+            opciones_mes = ["TODOS LOS MESES"] + sorted(df_m["MES_GESTION"].unique().tolist())
+            mes_sel = st.selectbox("📅 Seleccionar Mes de Gestión (Cohorte de Instalación):", opciones_mes)
+            if mes_sel != "TODOS LOS MESES":
+                df_m = df_m[df_m["MES_GESTION"] == mes_sel].copy()
+
+        df_m["PROFESIONAL"] = df_m["EDV_LIMPIO"].map(mapa_edv_prof).fillna("SIN ASIGNAR")
+        df_m["GESTOR"] = df_m["EDV_LIMPIO"]
+
+        resumen_meses = []
+        nombres_meses = ["MES INICIAL", "MES 1", "MES 2", "MES 3", "MES 4", "MES 5"]
+        tiene_mora = pd.Series(False, index=df_m.index)
+
+        for i, etiq in enumerate(nombres_meses):
+            c_pag, c_fact = f"PAG_{i}", f"FACT_{i}"
+            if c_fact in df_m.columns:
+                f_s = pd.to_numeric(df_m[c_fact], errors="coerce").fillna(0)
+                p_s = pd.to_numeric(df_m[c_pag], errors="coerce").fillna(0) if c_pag in df_m.columns else pd.Series(0, index=df_m.index)
+                tiene_mora = tiene_mora | ((f_s > 0) & (p_s <= 0))
+                resumen_meses.append({"MES": etiq, "FACTURADAS": int((f_s > 0).sum()), "PAGADAS": int((p_s > 0).sum())})
+
+        total_evaluados = len(df_m)
+        clientes_pendientes = int(tiene_mora.sum())
+        clientes_pagados = max(0, total_evaluados - clientes_pendientes)
+        pct_pagados = (clientes_pagados / total_evaluados * 100) if total_evaluados > 0 else 0.0
+
+        df_m["ESTADO_CLIENTE"] = ["PENDIENTE" if m else "PAGADO" for m in tiene_mora]
+
+        m1, m2, m3, m4 = st.columns(4)
+        m1.markdown(f'<div class="kpi-card"><div class="kpi-title">📋 CLIENTES EVALUADOS</div><div class="kpi-value">{total_evaluados:,}</div><div class="kpi-sub">Total cuentas en cartera</div></div>', unsafe_allow_html=True)
+        m2.markdown(f'<div class="kpi-card"><div class="kpi-title">✅ CLIENTES PAGADOS</div><div class="kpi-value">{clientes_pagados:,}</div><div class="kpi-sub">Al día sin facturas pendientes</div></div>', unsafe_allow_html=True)
+        m3.markdown(f'<div class="kpi-card"><div class="kpi-title">🚨 CLIENTES PENDIENTES DE PAGO</div><div class="kpi-value">{clientes_pendientes:,}</div><div class="kpi-sub">Con al menos 1 factura en mora</div></div>', unsafe_allow_html=True)
+        m4.markdown(f'<div class="kpi-card"><div class="kpi-title">📈 % CLIENTES AL DÍA</div><div class="kpi-value">{pct_pagados:.1f}%</div><div class="kpi-sub">Efectividad de cobranza</div></div>', unsafe_allow_html=True)
+
+        st.markdown("<br>", unsafe_allow_html=True)
+
+        if resumen_meses:
+            with st.container(border=True):
+                st.markdown("**📊 Avance de Pagos por Mes (Cuentas Facturadas vs. Pagadas)**")
+                df_res_m = pd.DataFrame(resumen_meses)
+                fig_mora = go.Figure(data=[
+                    go.Bar(name="Cuentas Facturadas", x=df_res_m["MES"], y=df_res_m["FACTURADAS"], text=df_res_m["FACTURADAS"], textposition="outside", marker_color="#1E3A8A"),
+                    go.Bar(name="Cuentas Pagadas", x=df_res_m["MES"], y=df_res_m["PAGADAS"], text=df_res_m["PAGADAS"], textposition="outside", marker_color="#38BDF8")
+                ])
+                fig_mora.update_layout(barmode="group", height=290, margin=dict(l=10, r=10, t=25, b=10), plot_bgcolor="white")
+                st.plotly_chart(fig_mora, width="stretch")
+
+        tabla_mora = pd.DataFrame(index=df_m.index)
+        tooltips_mora = pd.DataFrame("", index=df_m.index, columns=[])
+
+        if "MES_GESTION" in df_m.columns: tabla_mora["MES GESTIÓN"] = df_m["MES_GESTION"]
+        if "CTA_CUENTA_DES" in df_m.columns: tabla_mora["CUENTA"] = df_m["CTA_CUENTA_DES"]
+        tabla_mora["GESTOR"] = df_m["GESTOR"]
+        col_cli = next((c for c in df_m.columns if "NOMBRE" in c or "CLIENTE" in c), None)
+        if col_cli: tabla_mora["NOMBRE CLIENTE"] = df_m[col_cli]
+
+        cols_tel = [c for c in df_m.columns if "TEL" in c or "CEL" in c or "FONO" in c]
+        for idx_t, ct in enumerate(cols_tel[:2], 1):
+            tabla_mora[f"TELÉFONO {idx_t}"] = df_m[ct].apply(limpiar_telefono)
+
+        col_pl_m = next((c for c in df_m.columns if "PLAN" in c or "PAQUETE" in c), None)
+        if col_pl_m: tabla_mora["PLAN"] = df_m[col_pl_m]
+
+        reglas_m = {}
+        for i, etiq in enumerate(nombres_meses):
+            c_pag, c_fact = f"PAG_{i}", f"FACT_{i}"
+            if c_pag in df_m.columns:
+                pag_num = pd.to_numeric(df_m[c_pag], errors="coerce").fillna(0)
+                fact_num = pd.to_numeric(df_m[c_fact], errors="coerce").fillna(0) if c_fact in df_m.columns else pd.Series(0, index=df_m.index)
+                deuda_mes = (fact_num - pag_num).clip(lower=0)
+
+                tabla_mora[etiq] = ["SI" if p > 0 else ("NO" if f > 0 else "-") for p, f in zip(pag_num, fact_num)]
+                tooltips_mora[etiq] = [f"Monto a pagar: Bs. {d:,.2f}" if (p <= 0 and f > 0) else "" for p, f, d in zip(pag_num, fact_num, deuda_mes)]
+                reglas_m[etiq] = lambda v: "pill-green" if v == "SI" else ("pill-red" if v == "NO" else "pill-blue")
+
+        mtab1, mtab2, mtab3 = st.tabs(["👤 Resumen por Gestor", "🏢 Resumen por Profesional", "📋 Detalle por Cliente"])
+        with mtab1:
+            res_mg = df_m.groupby(["PROFESIONAL", "GESTOR"]).agg(
+                EVALUADOS=("GESTOR", "count"),
+                PAGADOS=("ESTADO_CLIENTE", lambda s: int((s == "PAGADO").sum())),
+                PENDIENTES=("ESTADO_CLIENTE", lambda s: int((s == "PENDIENTE").sum()))
+            ).reset_index().sort_values("PENDIENTES", ascending=False)
+            res_mg["% AL DÍA"] = (res_mg["PAGADOS"] / res_mg["EVALUADOS"] * 100).round(1).astype(str) + "%"
+            render_tabla_corporativa(res_mg, "Mora_Por_Gestor.xlsx", reglas_pildora={"PENDIENTES": lambda v: "pill-red" if int(v) > 0 else "pill-green", "PAGADOS": lambda v: "pill-green"}, cols_negrita=["GESTOR"])
+        with mtab2:
+            res_mp = df_m.groupby("PROFESIONAL").agg(
+                EVALUADOS=("GESTOR", "count"),
+                PAGADOS=("ESTADO_CLIENTE", lambda s: int((s == "PAGADO").sum())),
+                PENDIENTES=("ESTADO_CLIENTE", lambda s: int((s == "PENDIENTE").sum()))
+            ).reset_index().sort_values("PENDIENTES", ascending=False)
+            res_mp["% AL DÍA"] = (res_mp["PAGADOS"] / res_mp["EVALUADOS"] * 100).round(1).astype(str) + "%"
+            render_tabla_corporativa(res_mp, "Mora_Por_Profesional.xlsx", reglas_pildora={"PENDIENTES": lambda v: "pill-red" if int(v) > 0 else "pill-green", "PAGADOS": lambda v: "pill-green"}, cols_negrita=["PROFESIONAL"])
+        with mtab3:
+            render_tabla_corporativa(tabla_mora, "Cartera_Mora_Clientes.xlsx", reglas_pildora=reglas_m, cols_negrita=["CUENTA", "GESTOR"], tooltips_df=tooltips_mora)
