@@ -351,6 +351,9 @@ elif mod == "Ventas Conectadas":
         df_show_v["N°"] = df_v.index + 1
         if "FECHA INSTALACIÓN" in df_v.columns: df_show_v["FECHA INSTALACIÓN"] = df_v["FECHA INSTALACIÓN"]
         if "CUENTA" in df_v.columns: df_show_v["CUENTA"] = df_v["CUENTA"]
+        col_cli_v = next((c for c in df_v.columns if any(k in c for k in ["NOMBRE", "CLIENTE", "RAZON", "TITULAR"])), None)
+        if col_cli_v: df_show_v["NOMBRE CLIENTE"] = df_v[col_cli_v]
+
         col_pl = next((c for c in ["PAQUETE", "PLAN", "NOMBRE PLAN", "OFERTA"] if c in df_v.columns), "SERVICIO")
         if col_pl in df_v.columns: df_show_v["PLAN"] = df_v[col_pl]
         col_loc = next((c for c in ["LOCALIDAD", "CIUDAD", "DEPARTAMENTO", "ZONA"] if c in df_v.columns), None)
