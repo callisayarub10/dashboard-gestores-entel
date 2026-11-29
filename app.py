@@ -372,6 +372,9 @@ elif mod == "Pendientes y Seguimiento":
         df_p = df_p.reset_index(drop=True)
         df_show_p["N°"] = df_p.index + 1
         if "SOLICITUD" in df_p.columns: df_show_p["SOLICITUD"] = df_p["SOLICITUD"]
+        col_cli_p = next((c for c in df_p.columns if any(k in c for k in ["NOMBRE", "CLIENTE", "RAZON", "TITULAR"])), None)
+        if col_cli_p: df_show_p["NOMBRE CLIENTE"] = df_p[col_cli_p]
+
         col_cta = next((c for c in df_p.columns if "CUENTA" in c), None)
         if col_cta: df_show_p["CUENTA"] = df_p[col_cta]
         col_loc_p = next((c for c in ["LOCALIDAD", "CIUDAD", "DEPARTAMENTO", "ZONA"] if c in df_p.columns), None)
