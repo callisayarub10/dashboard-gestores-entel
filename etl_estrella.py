@@ -7,6 +7,7 @@ def limpiar_texto(serie):
     return serie.astype(str).str.strip().str.upper().str.replace(r'\s+', ' ', regex=True)
 
 def cargar_esquema_estrella():
+    os.makedirs(CARPETA_DATOS, exist_ok=True)
     archivos = [f for f in os.listdir(CARPETA_DATOS) if f.endswith(('.xlsx', '.xls'))]
     
     df_maestro = None
@@ -30,6 +31,10 @@ def cargar_esquema_estrella():
             elif any("CTA_CUENTA" in c or "FACT_0" in c for c in cols) and df_mora is None:
                 df_mora = df_temp
 
+    if df_maestro is None:
+        dim_vacia = pd.DataFrame(columns=["PROFESIONAL", "EDV", "OBJETIVO", "EDV_LIMPIO"])
+        return dim_vacia, pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), []
+
     dim_gestores = df_maestro.copy()
     dim_gestores.columns = [str(c).strip().upper() for c in dim_gestores.columns]
     dim_gestores["EDV_LIMPIO"] = limpiar_texto(dim_gestores["EDV"])
@@ -38,27 +43,27 @@ def cargar_esquema_estrella():
     dim_gestores = dim_gestores.drop_duplicates(subset=["EDV_LIMPIO"])
     gestores_validos = set(dim_gestores["EDV_LIMPIO"])
 
-    # 1. Ventas Conectadas (Cuentas únicas Hogar)
-    ventas = df_ventas.copy()
-    ventas.columns = [str(c).strip().upper() for c in ventas.columns]
-    if "SERVICIO" in ventas.columns:
-        ventas = ventas[ventas["SERVICIO"].astype(str).str.upper().str.contains("HOGAR", na=False)]
-    if "CUENTA" in ventas.columns:
-        ventas["CUENTA_STR"] = ventas["CUENTA"].astype(str).str.strip().str.replace(r'\.0$', '', regex=True)
-        ventas = ventas.drop_duplicates(subset=["CUENTA_STR"])
-    else:
-        ventas["CUENTA_STR"] = ""
+    fact_ventas = pd.DataFrame(columns=["EDV_LIMPIO"])
+    huerfanos = []
+    if df_ventas is not None:
+        ventas = df_ventas.copy()
+        ventas.columns = [str(c).strip().upper() for c in ventas.columns]
+        if "SERVICIO" in ventas.columns:
+            ventas = ventas[ventas["SERVICIO"].astype(str).str.upper().str.contains("HOGAR", na=False)]
+        if "CUENTA" in ventas.columns:
+            ventas["CUENTA_STR"] = ventas["CUENTA"].astype(str).str.strip().str.replace(r'\.0$', '', regex=True)
+            ventas = ventas.drop_duplicates(subset=["CUENTA_STR"])
+        else:
+            ventas["CUENTA_STR"] = ""
 
-    col_vend_v = next((c for c in ventas.columns if "EJECUTIVO" in c or "VENDEDOR" in c), ventas.columns[0])
-    ventas["EDV_LIMPIO"] = limpiar_texto(ventas[col_vend_v])
-    huerfanos = ventas[~ventas["EDV_LIMPIO"].isin(gestores_validos)][col_vend_v].unique().tolist()
-    fact_ventas = ventas[ventas["EDV_LIMPIO"].isin(gestores_validos)].copy()
+        col_vend_v = next((c for c in ventas.columns if "EJECUTIVO" in c or "VENDEDOR" in c), ventas.columns[0])
+        ventas["EDV_LIMPIO"] = limpiar_texto(ventas[col_vend_v])
+        huerfanos = ventas[~ventas["EDV_LIMPIO"].isin(gestores_validos)][col_vend_v].unique().tolist()
+        fact_ventas = ventas[ventas["EDV_LIMPIO"].isin(gestores_validos)].copy()
 
-    # Conjunto de cuentas ya instaladas/conectadas para excluirlas de Pendientes
-    cuentas_conectadas = set(fact_ventas["CUENTA_STR"]) - {"", "NAN", "NONE"}
+    cuentas_conectadas = set(fact_ventas["CUENTA_STR"]) - {"", "NAN", "NONE"} if "CUENTA_STR" in fact_ventas.columns else set()
 
-    # 2. Pendientes (Excluyendo cuentas que ya figuran como Conectadas)
-    fact_pendientes = pd.DataFrame()
+    fact_pendientes = pd.DataFrame(columns=["EDV_LIMPIO"])
     if df_pendientes is not None:
         pend = df_pendientes.copy()
         pend.columns = [str(c).strip().upper() for c in pend.columns]
@@ -72,8 +77,7 @@ def cargar_esquema_estrella():
                 pend = pend[~pend["CUENTA_STR"].isin(cuentas_conectadas)].copy()
             fact_pendientes = pend
 
-    # 3. Mora
-    fact_mora = pd.DataFrame()
+    fact_mora = pd.DataFrame(columns=["EDV_LIMPIO"])
     if df_mora is not None:
         mora = df_mora.copy()
         mora.columns = [str(c).strip().upper() for c in mora.columns]
@@ -81,9 +85,10 @@ def cargar_esquema_estrella():
         if col_vend_m:
             mora["EDV_LIMPIO"] = limpiar_texto(mora[col_vend_m])
             fact_mora = mora[mora["EDV_LIMPIO"].isin(gestores_validos)].copy()
-        if fact_mora.empty and "CTA_CUENTA_DES" in mora.columns and not fact_ventas.empty:
+        if fact_mora.empty and "CTA_CUENTA_DES" in mora.columns and "CUENTA_STR" in fact_ventas.columns:
             mapa_cuenta_edv = dict(zip(fact_ventas["CUENTA_STR"], fact_ventas["EDV_LIMPIO"]))
             mora["EDV_LIMPIO"] = mora["CTA_CUENTA_DES"].astype(str).str.strip().str.replace(r'\.0$', '', regex=True).map(mapa_cuenta_edv)
             fact_mora = mora.dropna(subset=["EDV_LIMPIO"]).copy()
 
     return dim_gestores, fact_ventas, fact_pendientes, fact_mora, huerfanos
+
