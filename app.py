@@ -32,6 +32,9 @@ st.markdown("""
     .entel-banner-title { color: #FFFFFF !important; font-size: 25px; font-weight: 900; margin: 0; font-family: 'Segoe UI', sans-serif; }
     .entel-banner-sub { color: #E9D5FF !important; font-size: 12px; margin-top: 3px; font-weight: 500; }
     .entel-logo { color: #3B1C78; font-size: 46px; font-weight: 900; letter-spacing: -2px; font-family: 'Trebuchet MS', sans-serif; padding-right: 15px; line-height: 1; }
+        div[data-testid="stAppViewContainer"] button[data-baseweb="tab"] p { color: #3B1C78 !important; font-weight: 700 !important; }
+    div[data-testid="stAppViewContainer"] label p { color: #1E293B !important; font-weight: 600 !important; }
+    div[data-testid="stAppViewContainer"] div[data-baseweb="select"] div { color: #1E293B !important; }
     div.stDownloadButton > button { background-color: #16A34A !important; color: #FFFFFF !important; border: none !important; border-radius: 6px !important; font-weight: 600 !important; padding: 8px 16px !important; }
     div.stDownloadButton > button:hover { background-color: #15803D !important; }
     .corp-table-card { background-color: #FFFFFF; border-radius: 12px; padding: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); border: 1px solid #E2E8F0; overflow-x: auto; width: 100%; margin-top: 10px; }
