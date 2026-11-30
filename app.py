@@ -374,6 +374,12 @@ elif mod == "Ventas Conectadas":
 
 elif mod == "Pendientes y Seguimiento":
     st.subheader("⏳ Pendientes y Seguimiento FTTH")
+        if not p_filt.empty:
+        u_sol = p_filt["SOLICITUD"].nunique() if "SOLICITUD" in p_filt.columns else len(p_filt)
+        u_cta = p_filt["CUENTA_STR"].nunique() if "CUENTA_STR" in p_filt.columns else len(p_filt)
+        desglose = p_filt["ULTIMA_TAREA"].fillna("VACÍO").value_counts().to_dict() if "ULTIMA_TAREA" in p_filt.columns else {}
+        st.info(f"🔍 Total filas: {len(p_filt)} | Solicitudes únicas: {u_sol} | Cuentas únicas: {u_cta} | Por Tarea: {desglose}")
+    
     df_p = p_filt.copy()
     if busq_cuenta and not df_p.empty:
         df_p = df_p[df_p.astype(str).apply(lambda x: x.str.contains(busq_cuenta, case=False, na=False)).any(axis=1)]
