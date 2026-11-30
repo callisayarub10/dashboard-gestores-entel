@@ -77,17 +77,12 @@ def cargar_esquema_estrella():
         huerfanos = ventas[~ventas["EDV_LIMPIO"].isin(gestores_validos)][col_vend_v].unique().tolist()
         fact_ventas = ventas[ventas["EDV_LIMPIO"].isin(gestores_validos)].copy()
 
-    # 2. Pendientes: Solo ESTADO_SOLICITUD == PENDIENTE, solicitudes únicas y fuera de Columna AA
+    # 2. Pendientes: Depuración exacta Columna R vs Columna AA
     fact_pendientes = pd.DataFrame(columns=["EDV_LIMPIO"])
     if df_pendientes is not None:
         pend = df_pendientes.copy()
         pend.columns = [str(c).strip().upper() for c in pend.columns]
-        
-        # Filtrar estrictamente estado PENDIENTE (excluir TERMINADA, CANCELADA, ANULADA, etc.)
-        if "ESTADO_SOLICITUD" in pend.columns:
-            pend = pend[pend["ESTADO_SOLICITUD"].astype(str).str.upper().str.contains("PENDIENTE", na=False)].copy()
 
-        # Eliminar solicitudes duplicadas
         if "SOLICITUD" in pend.columns:
             pend = pend.drop_duplicates(subset=["SOLICITUD"]).copy()
 
@@ -102,9 +97,12 @@ def cargar_esquema_estrella():
                 col_cta_p = next((c for c in pend.columns if "CUENTA" in c), None)
                 pend["CUENTA_STR"] = normalizar_cuenta(pend[col_cta_p]) if col_cta_p else ""
 
-            # Excluir cuentas de Columna R que ya están conectadas en Columna AA
-            pend = pend[~pend["CUENTA_STR"].isin(cuentas_conectadas)].copy()
+            # Excluir únicamente las cuentas de Columna R que ya figuran instaladas en Columna AA
+            pend = pend[(pend["CUENTA_STR"] == "") | (~pend["CUENTA_STR"].isin(cuentas_conectadas))].copy()
             fact_pendientes = pend
+
+
+    
 
     # 3. Cartera y Mora
     fact_mora = pd.DataFrame(columns=["EDV_LIMPIO"])
