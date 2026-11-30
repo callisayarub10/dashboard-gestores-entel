@@ -374,37 +374,77 @@ elif mod == "Ventas Conectadas":
 
 elif mod == "Pendientes y Seguimiento":
     st.subheader("⏳ Pendientes y Seguimiento FTTH")
-    if not p_filt.empty:
-        u_sol = p_filt["SOLICITUD"].nunique() if "SOLICITUD" in p_filt.columns else len(p_filt)
-        u_cta = p_filt["CUENTA_STR"].nunique() if "CUENTA_STR" in p_filt.columns else len(p_filt)
-        desglose = p_filt["ULTIMA_TAREA"].fillna("VACÍO").value_counts().to_dict() if "ULTIMA_TAREA" in p_filt.columns else {}
-        st.info(f"🔍 Total filas: {len(p_filt)} | Solicitudes únicas: {u_sol} | Cuentas únicas: {u_cta} | Por Tarea: {desglose}")
-    
     df_p = p_filt.copy()
     if busq_cuenta and not df_p.empty:
         df_p = df_p[df_p.astype(str).apply(lambda x: x.str.contains(busq_cuenta, case=False, na=False)).any(axis=1)]
     if busq_texto and not df_p.empty:
         df_p = df_p[df_p.astype(str).apply(lambda x: x.str.contains(busq_texto, case=False, na=False)).any(axis=1)]
 
+    if not df_p.empty:
+        t_series = df_p["ULTIMA_TAREA"].fillna("").astype(str).str.upper() if "ULTIMA_TAREA" in df_p.columns else pd.Series("", index=df_p.index)
+        n_rechazo = int(t_series.str.contains("REJECT").sum())
+        n_cita_inst = int(t_series.str.contains("APPOINTMENT|INSTALL").sum())
+        n_otros = max(0, len(df_p) - n_rechazo - n_cita_inst)
+        tot_p = len(df_p)
+
+        p1, p2, p3, p4 = st.columns(4)
+        p1.markdown(f'<div class="kpi-card"><div class="kpi-title">⏳ TOTAL PENDIENTES</div><div class="kpi-value">{tot_p:,}</div><div class="kpi-sub">Depurados vs. Conectados</div></div>', unsafe_allow_html=True)
+        p2.markdown(f'<div class="kpi-card"><div class="kpi-title">🛠️ CITA / EN INSTALACIÓN</div><div class="kpi-value">{n_cita_inst:,}</div><div class="kpi-sub">En ruta técnica</div></div>', unsafe_allow_html=True)
+        p3.markdown(f'<div class="kpi-card"><div class="kpi-title">⚠️ RECHAZADOS</div><div class="kpi-value">{n_rechazo:,}</div><div class="kpi-sub">Analizar rechazo</div></div>', unsafe_allow_html=True)
+        p4.markdown(f'<div class="kpi-card"><div class="kpi-title">📋 EN VALIDACIÓN / OTROS</div><div class="kpi-value">{n_otros:,}</div><div class="kpi-sub">Revisión / Edición reporte</div></div>', unsafe_allow_html=True)
+        st.markdown("<br>", unsafe_allow_html=True)
+
+        filtro_tarea = st.radio("Filtrar vista rápida:", ["TODOS", "SOLO RECHAZADOS", "CITA / EN INSTALACIÓN", "SIN RECHAZADOS (ACTIVOS)"], horizontal=True)
+        if filtro_tarea == "SOLO RECHAZADOS":
+            df_p = df_p[t_series.str.contains("REJECT")].copy()
+        elif filtro_tarea == "CITA / EN INSTALACIÓN":
+            df_p = df_p[t_series.str.contains("APPOINTMENT|INSTALL")].copy()
+        elif filtro_tarea == "SIN RECHAZADOS (ACTIVOS)":
+            df_p = df_p[~t_series.str.contains("REJECT")].copy()
+
     df_show_p = pd.DataFrame()
     if not df_p.empty:
         df_p = df_p.reset_index(drop=True)
         df_show_p["N°"] = df_p.index + 1
         if "SOLICITUD" in df_p.columns: df_show_p["SOLICITUD"] = df_p["SOLICITUD"]
-        col_cli_p = next((c for c in df_p.columns if any(k in c for k in ["NOMBRE", "CLIENTE", "RAZON", "TITULAR"])), None)
-        if col_cli_p: df_show_p["NOMBRE CLIENTE"] = df_p[col_cli_p]
-
         col_cta = next((c for c in df_p.columns if "CUENTA" in c), None)
         if col_cta: df_show_p["CUENTA"] = df_p[col_cta]
+        col_cli_p = next((c for c in df_p.columns if any(k in c for k in ["NOMBRE", "CLIENTE", "RAZON", "TITULAR"])), None)
+        if col_cli_p: df_show_p["NOMBRE CLIENTE"] = df_p[col_cli_p]
         col_loc_p = next((c for c in ["LOCALIDAD", "CIUDAD", "DEPARTAMENTO", "ZONA"] if c in df_p.columns), None)
         if col_loc_p: df_show_p["LOCALIDAD"] = df_p[col_loc_p]
         if "ESTADO_SOLICITUD" in df_p.columns: df_show_p["ESTADO"] = df_p["ESTADO_SOLICITUD"]
         if "ULTIMA_TAREA" in df_p.columns: df_show_p["ÚLTIMA TAREA"] = df_p["ULTIMA_TAREA"].apply(traducir_tarea)
         df_show_p["GESTOR"] = df_p["EDV_LIMPIO"]
-        if "CAJA_NAP" in df_p.columns: df_show_p["CAJA NAP"] = df_p["CAJA_NAP"]
+
+        col_fec_p = next((c for c in df_p.columns if "FECHA" in c), None)
+        if col_fec_p:
+            fec_ing = pd.to_datetime(df_p[col_fec_p], dayfirst=True, errors="coerce")
+            hoy = pd.Timestamp.now().normalize()
+            dias_trans = (hoy - fec_ing.dt.normalize()).dt.days
+            df_show_p["DÍAS INGRESO"] = dias_trans.apply(lambda d: f"{int(d)} días" if pd.notna(d) and d >= 0 else "-")
+        else:
+            df_show_p["DÍAS INGRESO"] = "-"
+
         if "COMENTARIO" in df_p.columns: df_show_p["COMENTARIO"] = df_p["COMENTARIO"]
 
-    render_tabla_corporativa(df_show_p, "Pendientes_Seguimiento.xlsx", reglas_pildora={"ESTADO": lambda v: "pill-yellow" if "PENDIENTE" in v.upper() else "pill-blue"}, cols_negrita=["N°", "SOLICITUD", "GESTOR"])
+    def color_dias(v):
+        if v == "-": return "pill-blue"
+        num = int(v.split()[0])
+        return "pill-red" if num > 7 else ("pill-yellow" if num > 3 else "pill-green")
+
+    render_tabla_corporativa(
+        df_show_p,
+        "Pendientes_Seguimiento.xlsx",
+        reglas_pildora={
+            "ESTADO": lambda v: "pill-yellow" if "PENDIENTE" in v.upper() else "pill-blue",
+            "DÍAS INGRESO": color_dias
+        },
+        cols_negrita=["N°", "SOLICITUD", "GESTOR"]
+    )
+
+
+
 elif mod == "Cartera y Mora":
     st.subheader("💳 Control de Pago de Facturas (Mora Preventiva)")
     df_m = m_filt.copy()
