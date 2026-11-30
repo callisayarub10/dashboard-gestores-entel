@@ -21,7 +21,7 @@ def cargar_esquema_estrella():
     
     df_maestro = None
     df_ventas = None
-    df_pendientes = None
+    lista_pendientes = []
     df_mora = None
 
     for archivo in archivos:
@@ -29,16 +29,21 @@ def cargar_esquema_estrella():
         excel_obj = pd.ExcelFile(ruta)
         for hoja in excel_obj.sheet_names:
             df_temp = pd.read_excel(excel_obj, sheet_name=hoja)
+            if df_temp.empty:
+                continue
             cols = [str(c).strip().upper() for c in df_temp.columns]
 
             if "EDV" in cols and "PROFESIONAL" in cols and df_maestro is None:
                 df_maestro = df_temp
-            elif ("FECHA INSTALACIÓN" in cols or "EJECUTIVO VENTA" in cols) and df_ventas is None:
-                df_ventas = df_temp
-            elif "ESTADO_SOLICITUD" in cols and df_pendientes is None:
-                df_pendientes = df_temp
-            elif any("CTA_CUENTA" in c or "FACT_0" in c for c in cols) and df_mora is None:
+            elif any("FACT_0" in c or "CTA_CUENTA" in c for c in cols) and df_mora is None:
                 df_mora = df_temp
+            elif any("FECHA INSTALACI" in c or "FECHA_INSTALACI" in c for c in cols) and df_ventas is None:
+                df_ventas = df_temp
+            elif any(k in cols for k in ["SOLICITUD", "ESTADO_SOLICITUD", "ULTIMA_TAREA"]):
+                df_temp.columns = cols
+                lista_pendientes.append(df_temp)
+
+    df_pendientes = pd.concat(lista_pendientes, ignore_index=True) if lista_pendientes else None
 
     if df_maestro is None:
         dim_vacia = pd.DataFrame(columns=["PROFESIONAL", "EDV", "OBJETIVO", "EDV_LIMPIO"])
@@ -69,15 +74,14 @@ def cargar_esquema_estrella():
             ventas["CUENTA_STR"] = normalizar_cuenta(ventas[col_cta_v]) if col_cta_v else ""
 
         ventas = ventas[ventas["CUENTA_STR"] != ""].drop_duplicates(subset=["CUENTA_STR"])
-        # Guardar TODAS las cuentas conectadas de la Columna AA antes de filtrar por gestor
         cuentas_conectadas = set(ventas["CUENTA_STR"]) - {""}
 
-        col_vend_v = next((c for c in ventas.columns if "EJECUTIVO" in c or "VENDEDOR" in c), ventas.columns)
+        col_vend_v = next((c for c in ventas.columns if any(k in c for k in ["EJECUTIVO", "VENDEDOR", "GESTOR", "EDV"])), ventas.columns[0])
         ventas["EDV_LIMPIO"] = limpiar_texto(ventas[col_vend_v])
         huerfanos = ventas[~ventas["EDV_LIMPIO"].isin(gestores_validos)][col_vend_v].unique().tolist()
         fact_ventas = ventas[ventas["EDV_LIMPIO"].isin(gestores_validos)].copy()
 
-    # 2. Pendientes: Depuración exacta Columna R vs Columna AA
+    # 2. Pendientes: Unifica hojas, elimina duplicados por solicitud y excluye Columna R ya instalada en Columna AA
     fact_pendientes = pd.DataFrame(columns=["EDV_LIMPIO"])
     if df_pendientes is not None:
         pend = df_pendientes.copy()
@@ -86,7 +90,7 @@ def cargar_esquema_estrella():
         if "SOLICITUD" in pend.columns:
             pend = pend.drop_duplicates(subset=["SOLICITUD"]).copy()
 
-        col_vend_p = next((c for c in pend.columns if "EJECUTIVO" in c or "VENDEDOR" in c), None)
+        col_vend_p = next((c for c in pend.columns if any(k in c for k in ["EJECUTIVO", "VENDEDOR", "GESTOR", "EDV"])), None)
         if col_vend_p:
             pend["EDV_LIMPIO"] = limpiar_texto(pend[col_vend_p])
             pend = pend[pend["EDV_LIMPIO"].isin(gestores_validos)].copy()
@@ -101,15 +105,12 @@ def cargar_esquema_estrella():
             pend = pend[(pend["CUENTA_STR"] == "") | (~pend["CUENTA_STR"].isin(cuentas_conectadas))].copy()
             fact_pendientes = pend
 
-
-    
-
     # 3. Cartera y Mora
     fact_mora = pd.DataFrame(columns=["EDV_LIMPIO"])
     if df_mora is not None:
         mora = df_mora.copy()
         mora.columns = [str(c).strip().upper() for c in mora.columns]
-        col_vend_m = next((c for c in mora.columns if "VENDEDOR" in c or "EJECUTIVO" in c or "GESTOR" in c), None)
+        col_vend_m = next((c for c in mora.columns if any(k in c for k in ["VENDEDOR", "EJECUTIVO", "GESTOR", "EDV"])), None)
         if col_vend_m:
             mora["EDV_LIMPIO"] = limpiar_texto(mora[col_vend_m])
             fact_mora = mora[mora["EDV_LIMPIO"].isin(gestores_validos)].copy()
