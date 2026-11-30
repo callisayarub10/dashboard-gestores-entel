@@ -46,6 +46,13 @@ st.markdown("""
     .pill-green { background-color: #DCFCE7; color: #15803D; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 12px; }
     .pill-yellow { background-color: #FEF3C7; color: #B45309; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 12px; }
     .pill-red { background-color: #FEE2E2; color: #B91C1C; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 12px; cursor: help; }
+    .pill-red { position: relative; outline: none; }
+    .pill-red[data-monto]:hover::after, .pill-red[data-monto]:focus::after, .pill-red[data-monto]:active::after {
+        content: attr(data-monto); position: absolute; bottom: 130%; left: 50%; transform: translateX(-50%);
+        background-color: #1E293B; color: #FFFFFF; padding: 5px 10px; border-radius: 6px;
+        font-size: 11px; white-space: nowrap; z-index: 99; box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    }
+
     .pill-blue { background-color: #E0E7FF; color: #3730A3; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 12px; }
     .brand-box { background-color: rgba(255, 255, 255, 0.12); padding: 12px; border-radius: 12px; text-align: center; margin-bottom: 12px; border: 1px solid rgba(255,255,255,0.2); }
     .brand-title { font-size: 19px; font-weight: 800; color: #FFFFFF !important; margin: 0; }
@@ -255,7 +262,7 @@ def render_tabla_corporativa(df, nombre_excel, reglas_pildora=None, cols_negrita
             if tooltips_df is not None and col in tooltips_df.columns:
                 t_val = tooltips_df.loc[idx, col]
                 if t_val:
-                    tip = f' title="{t_val}"'
+                    tip = f' tabindex="0" data-monto="{t_val}" title="{t_val}"'
             if col in reglas_pildora:
                 clase = reglas_pildora[col](val)
                 filas_html.append(f'<td><span class="{clase}"{tip}>{val}</span></td>')
@@ -354,8 +361,10 @@ elif mod == "Ventas Conectadas":
         df_show_v["N°"] = df_v.index + 1
         if "FECHA INSTALACIÓN" in df_v.columns: df_show_v["FECHA INSTALACIÓN"] = df_v["FECHA INSTALACIÓN"]
         if "CUENTA" in df_v.columns: df_show_v["CUENTA"] = df_v["CUENTA"]
-        col_cli_v = next((c for c in df_v.columns if any(k in c for k in ["NOMBRE", "CLIENTE", "RAZON", "TITULAR"])), None)
+        cols_posibles_cli = [c for c in df_v.columns if any(k in c for k in ["NOMBRE", "CLIENTE", "RAZON", "TITULAR"]) and "EDV" not in c and "VENDEDOR" not in c and "EJECUTIVO" not in c]
+        col_cli_v = next((c for c in cols_posibles_cli if (df_v[c].astype(str).str.upper() != "SIN VALOR").sum() > 0), None)
         if col_cli_v: df_show_v["NOMBRE CLIENTE"] = df_v[col_cli_v]
+
 
         col_pl = next((c for c in ["PAQUETE", "PLAN", "NOMBRE PLAN", "OFERTA"] if c in df_v.columns), "SERVICIO")
         if col_pl in df_v.columns: df_show_v["PLAN"] = df_v[col_pl]
