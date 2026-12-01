@@ -208,7 +208,7 @@ with st.container(border=True):
 
 gestores_activos = set(dim_filtrada["EDV_LIMPIO"])
 mapa_edv_prof = dict(zip(dim_gestores["EDV_LIMPIO"], dim_gestores["PROFESIONAL"]))
-v_filt = fact_ventas[fact_ventas["EDV_LIMPIO"].isin(gestores_activos)].copy()
+v_filt = fact_ventas[fact_ventas["EDV_LIMPIO"].isin(gestores_activos)].copy() if "EDV_LIMPIO" in fact_ventas.columns else pd.DataFrame(columns=["EDV_LIMPIO"])
 p_filt = fact_pendientes[fact_pendientes["EDV_LIMPIO"].isin(gestores_activos)].copy() if not fact_pendientes.empty else pd.DataFrame()
 m_filt = fact_mora[fact_mora["EDV_LIMPIO"].isin(gestores_activos)].copy() if not fact_mora.empty else pd.DataFrame()
 
