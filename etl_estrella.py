@@ -25,6 +25,8 @@ def cargar_esquema_estrella():
     df_mora = None
 
     for archivo in archivos:
+        if "HISTORICO" in archivo.upper():
+            continue
         ruta = os.path.join(CARPETA_DATOS, archivo)
         excel_obj = pd.ExcelFile(ruta)
         for hoja in excel_obj.sheet_names:
