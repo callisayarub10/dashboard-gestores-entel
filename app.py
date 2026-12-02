@@ -800,6 +800,14 @@ elif mod == "Ingresos Diarios":
                     col_cli_i = next((c for c in ing_dia.columns if "CLIENTE" in c or ("NOMBRE" in c and "EDV" not in c)), None)
                     col_est_i = next((c for c in ing_dia.columns if "ESTADO" in c or "TAREA" in c), None)
                     det_i = pd.DataFrame({
+                        "FECHA INGRESO": ing_dia[col_fec_ing].astype(str),
+                        "SOLICITUD": ing_dia[col_sol].astype(str),
+                        "CLIENTE": ing_dia[col_cli_i].astype(str) if col_cli_i else "-",
+                        "ESTADO / TAREA": ing_dia[col_est_i].astype(str) if col_est_i else "-",
+                        "GESTOR": ing_dia["EDV_LIMPIO"]
+                    })
+                    render_tabla_corporativa(det_i, f"Detalle_Ingresos_{fecha_sel}.xlsx", cols_negrita=["SOLICITUD", "GESTOR"])
+
 
 
 
