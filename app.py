@@ -76,6 +76,69 @@ def obtener_datos():
 
 dim_gestores, fact_ventas, fact_pendientes, fact_mora, huerfanos = obtener_datos()
 
+import json
+
+ARCHIVO_CLAVES = os.path.join(CARPETA_DATOS, "claves_usuarios.json")
+ARCHIVO_HISTORICO = os.path.join(CARPETA_DATOS, "historico_ventas.csv")
+
+def cargar_claves():
+    os.makedirs(CARPETA_DATOS, exist_ok=True)
+    if os.path.exists(ARCHIVO_CLAVES):
+        try:
+            with open(ARCHIVO_CLAVES, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return {}
+    return {}
+
+def guardar_clave(usuario, nueva_clave):
+    os.makedirs(CARPETA_DATOS, exist_ok=True)
+    claves = cargar_claves()
+    claves[usuario.strip().upper()] = nueva_clave.strip()
+    with open(ARCHIVO_CLAVES, "w", encoding="utf-8") as f:
+        json.dump(claves, f, indent=2)
+
+def sincronizar_historico(fact_ventas, dim_gestores):
+    os.makedirs(CARPETA_DATOS, exist_ok=True)
+    cols = ["CUENTA_STR", "FECHA_DT", "FECHA_TXT", "CUENTA", "CLIENTE", "PLAN", "LOCALIDAD", "EDV_LIMPIO", "PROFESIONAL"]
+    if os.path.exists(ARCHIVO_HISTORICO):
+        try:
+            df_h = pd.read_csv(ARCHIVO_HISTORICO, dtype=str)
+        except Exception:
+            df_h = pd.DataFrame(columns=cols)
+    else:
+        df_h = pd.DataFrame(columns=cols)
+
+    if fact_ventas is not None and not fact_ventas.empty and "CUENTA_STR" in fact_ventas.columns:
+        mapa_prof = dict(zip(dim_gestores["EDV_LIMPIO"], dim_gestores["PROFESIONAL"])) if not dim_gestores.empty else {}
+        nuevo = pd.DataFrame()
+        nuevo["CUENTA_STR"] = fact_ventas["CUENTA_STR"].astype(str)
+        col_fec = next((c for c in fact_ventas.columns if "FECHA" in c), None)
+        if col_fec:
+            f_dt = pd.to_datetime(fact_ventas[col_fec], dayfirst=True, errors="coerce")
+            nuevo["FECHA_DT"] = f_dt.dt.strftime("%Y-%m-%d").fillna("")
+            nuevo["FECHA_TXT"] = fact_ventas[col_fec].astype(str)
+        else:
+            nuevo["FECHA_DT"] = ""
+            nuevo["FECHA_TXT"] = ""
+        nuevo["CUENTA"] = fact_ventas["CUENTA"].astype(str) if "CUENTA" in fact_ventas.columns else nuevo["CUENTA_STR"]
+        col_cli = "NOMBRE CLIENTE" if "NOMBRE CLIENTE" in fact_ventas.columns else next((c for c in fact_ventas.columns if "NOMBRE" in c and "EDV" not in c), None)
+        nuevo["CLIENTE"] = fact_ventas[col_cli].astype(str) if col_cli else "-"
+        col_pl = "PAQUETE/PLAN" if "PAQUETE/PLAN" in fact_ventas.columns else next((c for c in ["PAQUETE", "PLAN", "SERVICIO"] if c in fact_ventas.columns), None)
+        nuevo["PLAN"] = fact_ventas[col_pl].astype(str) if col_pl else "-"
+        col_loc = next((c for c in ["LOCALIDAD", "CIUDAD", "DEPARTAMENTO", "ZONA"] if c in fact_ventas.columns), None)
+        nuevo["LOCALIDAD"] = fact_ventas[col_loc].astype(str) if col_loc else "-"
+        nuevo["EDV_LIMPIO"] = fact_ventas["EDV_LIMPIO"].astype(str)
+        nuevo["PROFESIONAL"] = nuevo["EDV_LIMPIO"].map(mapa_prof).fillna("SIN ASIGNAR")
+
+        df_h = pd.concat([df_h, nuevo], ignore_index=True)
+        df_h = df_h[df_h["CUENTA_STR"].str.strip() != ""].drop_duplicates(subset=["CUENTA_STR"], keep="last")
+        df_h.to_csv(ARCHIVO_HISTORICO, index=False, encoding="utf-8-sig")
+    return df_h
+
+fact_historico = sincronizar_historico(fact_ventas, dim_gestores)
+
+
 if "autenticado" not in st.session_state:
     st.session_state.autenticado = False
     st.session_state.rol = None
@@ -93,6 +156,7 @@ if not st.session_state.autenticado:
         if st.button("Ingresar al Sistema", use_container_width=True):
             profesionales = dim_gestores["PROFESIONAL"].unique().tolist()
             gestores_set = set(dim_gestores["EDV_LIMPIO"])
+            claves_guardadas = cargar_claves()
 
             if user_input in ["ADMIN", "RUBEN", "RUBEN OMAR CALLISAYA"] and pass_input == "admin2026":
                 st.session_state.autenticado, st.session_state.rol = True, "ADMIN"
@@ -102,11 +166,11 @@ if not st.session_state.autenticado:
                 st.session_state.autenticado, st.session_state.rol = True, "ADMIN"
                 st.session_state.usuario, st.session_state.iniciales = "Danilo (Jefatura)", "DN"
                 st.rerun()
-            elif user_input in profesionales and pass_input == "1234":
+            elif user_input in profesionales and pass_input == claves_guardadas.get(user_input, "1234"):
                 st.session_state.autenticado, st.session_state.rol = True, "PROFESIONAL"
                 st.session_state.usuario, st.session_state.iniciales = user_input, user_input[:2]
                 st.rerun()
-            elif user_input in gestores_set and pass_input == "1234":
+            elif user_input in gestores_set and pass_input == claves_guardadas.get(user_input, "1234"):
                 st.session_state.autenticado, st.session_state.rol = True, "GESTOR"
                 st.session_state.usuario, st.session_state.iniciales = user_input, user_input[:2]
                 st.rerun()
@@ -144,7 +208,9 @@ with st.sidebar:
             ("🚦 Semáforo de Posiciones", "Semáforo de Posiciones"),
             ("📈 Ventas Conectadas FTTH", "Ventas Conectadas"),
             ("⏳ Pendientes y Seguimiento", "Pendientes y Seguimiento"),
-            ("💳 Cartera y Mora FTTH", "Cartera y Mora")
+            ("💳 Cartera y Mora FTTH", "Cartera y Mora"),
+            ("📅 Histórico MTD vs LMTD", "Historico MTD"),
+            ("📝 Ingresos Diarios", "Ingresos Diarios")
         ]:
             if not busq_menu or busq_menu.lower() in etiq.lower():
                 if st.button(etiq, key=f"btn_{clv}", use_container_width=True):
@@ -161,7 +227,28 @@ with st.sidebar:
                         f.write(arch.getbuffer())
                 st.cache_data.clear()
                 st.rerun()
+    with st.expander("🔑 Cambiar Contraseña"):
+        clave_actual = st.text_input("Contraseña actual", type="password", key="c_act").strip()
+        clave_nueva = st.text_input("Nueva contraseña", type="password", key="c_nva").strip()
+        clave_conf = st.text_input("Confirmar nueva contraseña", type="password", key="c_cnf").strip()
+        if st.button("Guardar nueva contraseña", use_container_width=True, key="btn_cclave"):
+            usr_key = st.session_state.usuario.strip().upper()
+            claves_act = cargar_claves()
+            clave_real = "admin2026" if st.session_state.rol == "ADMIN" else claves_act.get(usr_key, "1234")
+            if st.session_state.rol == "ADMIN":
+                st.warning("La clave de administrador se gestiona desde el código.")
+            elif clave_actual != clave_real:
+                st.error("La contraseña actual es incorrecta.")
+            elif len(clave_nueva) < 4:
+                st.warning("La nueva contraseña debe tener al menos 4 caracteres.")
+            elif clave_nueva != clave_conf:
+                st.error("Las contraseñas nuevas no coinciden.")
+            else:
+                guardar_clave(usr_key, clave_nueva)
+                st.success("✅ Contraseña actualizada correctamente.")
 
+
+    
     perfil_sub = "ADMINISTRADOR GENERAL" if st.session_state.rol == "ADMIN" else f"PERFIL: {st.session_state.rol}"
     st.markdown(f'<div class="perfil-footer"><div style="display:flex; align-items:center;"><div class="avatar-ro">{st.session_state.iniciales}</div><div><div style="font-weight:bold; font-size:13px;">{st.session_state.usuario}</div><div style="font-size:10px; color:#C4B5FD;">{perfil_sub}</div></div></div></div>', unsafe_allow_html=True)
     if st.button("🚪 Cerrar Sesión", use_container_width=True):
@@ -569,3 +656,151 @@ elif mod == "Cartera y Mora":
             render_tabla_corporativa(res_mp, "Mora_Por_Profesional.xlsx", reglas_pildora={"PENDIENTES": lambda v: "pill-red" if int(v) > 0 else "pill-green", "PAGADOS": lambda v: "pill-green"}, cols_negrita=["PROFESIONAL"])
         with mtab3:
             render_tabla_corporativa(tabla_mora, "Cartera_Mora_Clientes.xlsx", reglas_pildora=reglas_m, cols_negrita=["CUENTA", "GESTOR"], tooltips_df=tooltips_mora)
+elif mod == "Historico MTD":
+    st.subheader("📅 Histórico de Ventas Conectadas: MTD vs LMTD")
+    if fact_historico.empty:
+        st.info("Aún no hay registros históricos acumulados. Sube tu base de ventas conectadas para iniciar el historial.")
+    else:
+        hist_f = fact_historico[fact_historico["EDV_LIMPIO"].isin(gestores_activos)].copy()
+        if busq_cuenta:
+            hist_f = hist_f[hist_f["CUENTA"].astype(str).str.contains(busq_cuenta, case=False, na=False)]
+        if busq_texto:
+            hist_f = hist_f[
+                hist_f["CLIENTE"].astype(str).str.contains(busq_texto, case=False, na=False) |
+                hist_f["LOCALIDAD"].astype(str).str.contains(busq_texto, case=False, na=False)
+            ]
+
+        hist_f["DT"] = pd.to_datetime(hist_f["FECHA_DT"], errors="coerce")
+        validos = hist_f.dropna(subset=["DT"]).copy()
+
+        if validos.empty:
+            st.warning("No se encontraron fechas válidas en el historial acumulado.")
+        else:
+            hoy_corte = validos["DT"].max()
+            dia_corte = hoy_corte.day
+            mes_act = hoy_corte.to_period("M")
+            mes_ant = mes_act - 1
+
+            mtd_df = validos[(validos["DT"].dt.to_period("M") == mes_act) & (validos["DT"].dt.day <= dia_corte)]
+            lmtd_df = validos[(validos["DT"].dt.to_period("M") == mes_ant) & (validos["DT"].dt.day <= dia_corte)]
+
+            tot_mtd = len(mtd_df)
+            tot_lmtd = len(lmtd_df)
+            dif_mtd = tot_mtd - tot_lmtd
+            var_pct = ((tot_mtd - tot_lmtd) / tot_lmtd * 100) if tot_lmtd > 0 else (100.0 if tot_mtd > 0 else 0.0)
+            color_var = "kpi-green" if dif_mtd >= 0 else "kpi-red"
+            signo = "+" if dif_mtd >= 0 else ""
+
+            hm1, hm2, hm3, hm4 = st.columns(4)
+            with hm1:
+                st.markdown(f'<div class="kpi-card"><div class="kpi-title">MTD ({mes_act} al día {dia_corte})</div><div class="kpi-value">{tot_mtd}</div><div class="kpi-sub">Mes actual acumulado</div></div>', unsafe_allow_html=True)
+            with hm2:
+                st.markdown(f'<div class="kpi-card"><div class="kpi-title">LMTD ({mes_ant} al día {dia_corte})</div><div class="kpi-value">{tot_lmtd}</div><div class="kpi-sub">Mismo periodo mes anterior</div></div>', unsafe_allow_html=True)
+            with hm3:
+                st.markdown(f'<div class="kpi-card"><div class="kpi-title">DIFERENCIA NETA</div><div class="kpi-value">{signo}{dif_mtd}</div><div class="kpi-sub"><span class="{color_var}">{signo}{var_pct:.1f}% vs mes anterior</span></div></div>', unsafe_allow_html=True)
+            with hm4:
+                st.markdown(f'<div class="kpi-card"><div class="kpi-title">HISTÓRICO TOTAL</div><div class="kpi-value">{len(validos)}</div><div class="kpi-sub">Ventas acumuladas guardadas</div></div>', unsafe_allow_html=True)
+
+            st.write("")
+            htab1, htab2 = st.tabs(["📊 Comparativo MTD vs LMTD por Gestor", "📋 Base Histórica Descargable"])
+            with htab1:
+                base_comp = dim_filtrada[["PROFESIONAL", "EDV_LIMPIO"]].rename(columns={"EDV_LIMPIO": "GESTOR"}).copy()
+                g_mtd = mtd_df.groupby("EDV_LIMPIO").size().reset_index(name="MTD_ACTUAL")
+                g_lmtd = lmtd_df.groupby("EDV_LIMPIO").size().reset_index(name="LMTD_ANTERIOR")
+                comp = base_comp.merge(g_mtd, left_on="GESTOR", right_on="EDV_LIMPIO", how="left").drop(columns=["EDV_LIMPIO"], errors="ignore")
+                comp = comp.merge(g_lmtd, left_on="GESTOR", right_on="EDV_LIMPIO", how="left").drop(columns=["EDV_LIMPIO"], errors="ignore")
+                comp[["MTD_ACTUAL", "LMTD_ANTERIOR"]] = comp[["MTD_ACTUAL", "LMTD_ANTERIOR"]].fillna(0).astype(int)
+                comp["DIFERENCIA"] = comp["MTD_ACTUAL"] - comp["LMTD_ANTERIOR"]
+                comp = comp.sort_values(["MTD_ACTUAL", "DIFERENCIA"], ascending=[False, False])
+                render_tabla_corporativa(
+                    comp,
+                    "Comparativo_MTD_vs_LMTD.xlsx",
+                    reglas_pildora={"DIFERENCIA": lambda v: "pill-green" if int(v) > 0 else ("pill-red" if int(v) < 0 else "pill-blue")},
+                    cols_negrita=["GESTOR", "MTD_ACTUAL"]
+                )
+            with htab2:
+                tabla_hist = hist_f[["FECHA_TXT", "CUENTA", "CLIENTE", "PLAN", "LOCALIDAD", "GESTOR" if "GESTOR" in hist_f.columns else "EDV_LIMPIO", "PROFESIONAL"]].copy()
+                tabla_hist.columns = ["FECHA INSTALACIÓN", "CUENTA", "CLIENTE", "PLAN", "LOCALIDAD", "GESTOR", "PROFESIONAL"]
+                render_tabla_corporativa(tabla_hist, "Historico_Ventas_Gestor.xlsx", cols_negrita=["CUENTA", "GESTOR"])
+
+elif mod == "Ingresos Diarios":
+    st.subheader("📝 Control de Ingresos Diarios (Cierre de Jornada)")
+    df_ing = fact_pendientes.copy() if not fact_pendientes.empty else pd.DataFrame()
+    col_fec_ing = next((c for c in df_ing.columns if any(k in c for k in ["FECHA_INGRESO", "FECHA INGRESO", "FEC_ING", "FECHA_SOL", "FECHA CREA", "FECHA"])), None) if not df_ing.empty else None
+
+    if df_ing.empty or not col_fec_ing:
+        st.info("No se encontraron fechas de ingreso en la base de pendientes cargada.")
+    else:
+        df_ing["FEC_ING_DT"] = pd.to_datetime(df_ing[col_fec_ing], dayfirst=True, errors="coerce").dt.date
+        fechas_disp = sorted(df_ing["FEC_ING_DT"].dropna().unique().tolist(), reverse=True)
+
+        if not fechas_disp:
+            st.warning("No se pudieron interpretar las fechas de ingreso del archivo de pendientes.")
+        else:
+            c_f1, c_f2 = st.columns([1.2, 2.8])
+            with c_f1:
+                fecha_sel = st.selectbox("📅 Seleccionar Fecha de Ingreso:", fechas_disp, index=0)
+            with c_f2:
+                canales_disp = ["TODOS"] + sorted(dim_filtrada["CANAL"].unique().tolist()) if "CANAL" in dim_filtrada.columns else ["TODOS", "GESTORES"]
+                canal_sel = st.selectbox("🏢 Filtrar por Canal:", canales_disp, index=0)
+
+            dim_canal = dim_filtrada.copy()
+            if canal_sel != "TODOS" and "CANAL" in dim_canal.columns:
+                dim_canal = dim_canal[dim_canal["CANAL"] == canal_sel]
+
+            ing_dia = df_ing[(df_ing["FEC_ING_DT"] == fecha_sel) & (df_ing["EDV_LIMPIO"].isin(dim_canal["EDV_LIMPIO"]))].copy()
+
+            cols_base = ["PROFESIONAL", "EDV_LIMPIO"] + (["CANAL"] if "CANAL" in dim_canal.columns else [])
+            res_ing = dim_canal[cols_base].rename(columns={"EDV_LIMPIO": "GESTOR"}).copy()
+            conteo_ing = ing_dia.groupby("EDV_LIMPIO").size().reset_index(name="INGRESOS_DIA")
+            res_ing = res_ing.merge(conteo_ing, left_on="GESTOR", right_on="EDV_LIMPIO", how="left").drop(columns=["EDV_LIMPIO"], errors="ignore")
+            res_ing["INGRESOS_DIA"] = res_ing["INGRESOS_DIA"].fillna(0).astype(int)
+            res_ing["ESTADO JORNADA"] = res_ing["INGRESOS_DIA"].apply(lambda x: "CON INGRESOS" if x > 0 else "SIN INGRESOS")
+            res_ing = res_ing.sort_values(["INGRESOS_DIA", "PROFESIONAL", "GESTOR"], ascending=[False, True, True])
+
+            tot_ing_dia = int(res_ing["INGRESOS_DIA"].sum())
+            con_ing = int((res_ing["INGRESOS_DIA"] > 0).sum())
+            sin_ing = int((res_ing["INGRESOS_DIA"] == 0).sum())
+
+            ik1, ik2, ik3 = st.columns(3)
+            with ik1:
+                st.markdown(f'<div class="kpi-card"><div class="kpi-title">TOTAL INGRESOS ({fecha_sel})</div><div class="kpi-value">{tot_ing_dia}</div><div class="kpi-sub">Solicitudes ingresadas en el día</div></div>', unsafe_allow_html=True)
+            with ik2:
+                st.markdown(f'<div class="kpi-card"><div class="kpi-title">GESTORES CON VENTA</div><div class="kpi-value">{con_ing}</div><div class="kpi-sub"><span class="kpi-green">Registraron al menos 1 ingreso</span></div></div>', unsafe_allow_html=True)
+            with ik3:
+                st.markdown(f'<div class="kpi-card"><div class="kpi-title">GESTORES EN CERO (0)</div><div class="kpi-value">{sin_ing}</div><div class="kpi-sub"><span class="kpi-red">Requieren seguimiento hoy</span></div></div>', unsafe_allow_html=True)
+
+            st.write("")
+            itab1, itab2, itab3 = st.tabs(["🚨 Seguimiento por Gestor", "👔 Resumen por Profesional", "📋 Detalle de Solicitudes del Día"])
+            with itab1:
+                render_tabla_corporativa(
+                    res_ing,
+                    f"Ingresos_Diarios_{fecha_sel}.xlsx",
+                    reglas_pildora={"ESTADO JORNADA": lambda v: "pill-green" if v == "CON INGRESOS" else "pill-red"},
+                    cols_negrita=["GESTOR", "INGRESOS_DIA"]
+                )
+            with itab2:
+                res_ing_prof = res_ing.groupby("PROFESIONAL").agg(
+                    TOTAL_GESTORES=("GESTOR", "count"),
+                    CON_INGRESOS=("INGRESOS_DIA", lambda s: int((s > 0).sum())),
+                    SIN_INGRESOS=("INGRESOS_DIA", lambda s: int((s == 0).sum())),
+                    TOTAL_VENTAS_DIA=("INGRESOS_DIA", "sum")
+                ).reset_index().sort_values("TOTAL_VENTAS_DIA", ascending=False)
+                render_tabla_corporativa(
+                    res_ing_prof,
+                    f"Ingresos_Profesional_{fecha_sel}.xlsx",
+                    reglas_pildora={"SIN_INGRESOS": lambda v: "pill-red" if int(v) > 0 else "pill-green"},
+                    cols_negrita=["PROFESIONAL", "TOTAL_VENTAS_DIA"]
+                )
+            with itab3:
+                if ing_dia.empty:
+                    st.info("No hay solicitudes registradas para esta fecha con los filtros seleccionados.")
+                else:
+                    col_sol = "SOLICITUD" if "SOLICITUD" in ing_dia.columns else ing_dia.columns[0]
+                    col_cli_i = next((c for c in ing_dia.columns if "CLIENTE" in c or ("NOMBRE" in c and "EDV" not in c)), None)
+                    col_est_i = next((c for c in ing_dia.columns if "ESTADO" in c or "TAREA" in c), None)
+                    det_i = pd.DataFrame({
+
+
+
+
