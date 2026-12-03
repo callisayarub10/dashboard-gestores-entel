@@ -1,4 +1,4 @@
-import os
+    import os
 import io
 import re
 import streamlit as st
@@ -823,7 +823,7 @@ elif mod == "Historico MTD":
                 render_tabla_corporativa(tabla_hist, "Historico_Ventas_Gestor.xlsx", cols_negrita=["CUENTA", "GESTOR"])
 
 elif mod == "Ingresos Diarios":
-    st.subheader("📝 Matriz de Ingresos Diarios del Mes (Acumulado Mañana/Tarde)")
+    st.subheader("📝 Control de Ingresos Diarios del Mes (Acumulado Mañana/Tarde)")
     if fact_ingresos_hist.empty:
         st.info("Aún no hay ingresos guardados. Sube la base de Pendientes para iniciar el registro diario.")
     else:
@@ -854,23 +854,23 @@ elif mod == "Ingresos Diarios":
 
         df_mes = df_mes[df_mes["EDV_LIMPIO"].isin(dim_canal["EDV_LIMPIO"])].copy()
 
-        # Construir columnas de días del mes: 01-dic, 02-dic, etc.
         meses_es = {1: "ene", 2: "feb", 3: "mar", 4: "abr", 5: "may", 6: "jun", 7: "jul", 8: "ago", 9: "sep", 10: "oct", 11: "nov", 12: "dic"}
         abr_mes = meses_es[ahora_bo.month]
-        cols_dias = [f"{d:02d}-{abr_mes}" for d in dias_lista]
+        cols_dias = [f"{d:02d}-{abr_mes}".upper() for d in dias_lista]
 
-        matriz = dim_canal[["EDV_LIMPIO"]].rename(columns={"EDV_LIMPIO": "GESTOR"}).copy()
+        # Matriz base con PROFESIONAL y GESTOR
+        matriz_g = dim_canal[["PROFESIONAL", "EDV_LIMPIO"]].rename(columns={"EDV_LIMPIO": "GESTOR"}).copy()
         for d, col_d in zip(dias_lista, cols_dias):
             sub_d = df_mes[df_mes["DT"].dt.day == d].groupby("EDV_LIMPIO").size()
-            matriz[col_d] = matriz["GESTOR"].map(sub_d).fillna(0).astype(int)
+            matriz_g[col_d] = matriz_g["GESTOR"].map(sub_d).fillna(0).astype(int)
 
-        matriz["TOTAL"] = matriz[cols_dias].sum(axis=1).astype(int)
-        matriz = matriz.sort_values(["TOTAL", "GESTOR"], ascending=[False, True]).reset_index(drop=True)
+        matriz_g["TOTAL"] = matriz_g[cols_dias].sum(axis=1).astype(int)
+        matriz_g = matriz_g.sort_values(["TOTAL", "PROFESIONAL", "GESTOR"], ascending=[False, True, True]).reset_index(drop=True)
 
-        col_foco_str = f"{dia_foco:02d}-{abr_mes}"
-        tot_mes_ing = int(matriz["TOTAL"].sum())
-        tot_dia_foco = int(matriz[col_foco_str].sum()) if col_foco_str in matriz.columns else 0
-        sin_ing_foco = int((matriz[col_foco_str] == 0).sum()) if col_foco_str in matriz.columns else 0
+        col_foco_str = f"{dia_foco:02d}-{abr_mes}".upper()
+        tot_mes_ing = int(matriz_g["TOTAL"].sum())
+        tot_dia_foco = int(matriz_g[col_foco_str].sum()) if col_foco_str in matriz_g.columns else 0
+        sin_ing_foco = int((matriz_g[col_foco_str] == 0).sum()) if col_foco_str in matriz_g.columns else 0
 
         ik1, ik2, ik3 = st.columns(3)
         with ik1:
@@ -882,51 +882,73 @@ elif mod == "Ingresos Diarios":
 
         st.write("")
 
-        # Tabla HTML idéntica a tu diseño (verde > 0, crema/rojo = 0, fila TOTAL abajo)
-        html_tbl = '<div class="corp-table-card"><table class="corp-table"><thead><tr>'
-        html_tbl += '<th style="text-align:left; background:#9BC2E6; color:#0F172A;">GESTOR</th>'
-        for c in cols_dias:
-            html_tbl += f'<th style="background:#9BC2E6; color:#0F172A;">{c}</th>'
-        html_tbl += '<th style="background:#9BC2E6; color:#0F172A;">TOTAL</th></tr></thead><tbody>'
+        def render_matriz_corporativa(df_mat, nombre_archivo, col_principal):
+            html_t = '<div class="corp-table-card"><table class="corp-table"><thead><tr>'
+            for col in df_mat.columns:
+                html_t += f'<th>{col}</th>'
+            html_t += '</tr></thead><tbody>'
 
-        for _, row in matriz.iterrows():
-            html_tbl += f'<tr><td style="text-align:left; font-weight:700; color:#0F172A;">{row["GESTOR"]}</td>'
-            for c in cols_dias:
-                val = int(row[c])
-                if val > 0:
-                    html_tbl += f'<td style="background-color:#6EE7B7; color:#065F46; font-weight:700;">{val}</td>'
+            for _, row in df_mat.iterrows():
+                html_t += '<tr>'
+                for col in df_mat.columns:
+                    val = row[col]
+                    if col in cols_dias:
+                        v_int = int(val)
+                        clase_p = "pill-green" if v_int > 0 else "pill-red"
+                        html_t += f'<td><span class="{clase_p}">{v_int}</span></td>'
+                    elif col in [col_principal, "TOTAL"]:
+                        html_t += f'<td class="td-bold">{val}</td>'
+                    else:
+                        html_t += f'<td>{val}</td>'
+                html_t += '</tr>'
+
+            # Fila TOTAL DÍA al pie con el mismo estilo corporativo
+            html_t += '<tr style="background-color:#F4F5F8; border-top:2px solid #E2E8F0;">'
+            for col in df_mat.columns:
+                if col == col_principal:
+                    html_t += '<td class="td-bold">TOTAL DÍA</td>'
+                elif col in cols_dias or col == "TOTAL":
+                    suma_c = int(df_mat[col].sum())
+                    html_t += f'<td class="td-bold">{suma_c}</td>'
                 else:
-                    html_tbl += f'<td style="background-color:#FEF3C7; color:#DC2626; font-weight:700;">0</td>'
-            html_tbl += f'<td style="background-color:#EFF6FF; color:#0F172A; font-weight:800;">{int(row["TOTAL"])}</td></tr>'
+                    html_t += '<td></td>'
+            html_t += '</tr></tbody></table></div>'
 
-        # Fila TOTAL por día al final de la tabla
-        html_tbl += '<tr style="border-top:2px solid #94A3B8;"><td style="text-align:left; background:#D9E1F2; font-weight:800; color:#0F172A;">TOTAL DÍA</td>'
-        for c in cols_dias:
-            suma_c = int(matriz[c].sum())
-            html_tbl += f'<td style="background:#D9E1F2; font-weight:800; color:#0F172A;">{suma_c}</td>'
-        html_tbl += f'<td style="background:#B4C6E7; font-weight:900; color:#0F172A;">{tot_mes_ing}</td></tr>'
-        html_tbl += '</tbody></table></div>'
+            st.markdown(html_t, unsafe_allow_html=True)
 
-        st.markdown(html_tbl, unsafe_allow_html=True)
+            # Exportación Excel con fila total
+            fila_tot = {c: "" for c in df_mat.columns}
+            fila_tot[col_principal] = "TOTAL DÍA"
+            for c in cols_dias + ["TOTAL"]:
+                fila_tot[c] = int(df_mat[c].sum())
+            df_exp = pd.concat([df_mat, pd.DataFrame([fila_tot])], ignore_index=True)
 
-        # Botón de descarga Excel de la matriz
-        buf_mat = io.BytesIO()
-        fila_tot_df = pd.DataFrame([{"GESTOR": "TOTAL DÍA", **{c: int(matriz[c].sum()) for c in cols_dias}, "TOTAL": tot_mes_ing}])
-        matriz_export = pd.concat([matriz, fila_tot_df], ignore_index=True)
-        with pd.ExcelWriter(buf_mat, engine="openpyxl") as writer:
-            matriz_export.to_excel(writer, index=False, sheet_name="Ingresos_Diarios")
-        st.download_button(
-            label="📗 Descargar Matriz de Ingresos (Excel)",
-            data=buf_mat.getvalue(),
-            file_name=f"Matriz_Ingresos_{mes_actual_p}.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        )
+            buf = io.BytesIO()
+            with pd.ExcelWriter(buf, engine="openpyxl") as writer:
+                df_exp.to_excel(writer, index=False, sheet_name="Ingresos_Diarios")
+            st.download_button(
+                label=f"📗 Descargar {nombre_archivo}",
+                data=buf.getvalue(),
+                file_name=nombre_archivo,
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                key=f"dl_{nombre_archivo}"
+            )
+
+        itab_g, itab_p = st.tabs(["👤 Por Gestor", "👔 Por Profesional"])
+
+        with itab_g:
+            render_matriz_corporativa(matriz_g, f"Ingresos_Gestor_{mes_actual_p}.xlsx", "GESTOR")
+
+        with itab_p:
+            matriz_p = matriz_g.groupby("PROFESIONAL")[cols_dias + ["TOTAL"]].sum().reset_index()
+            matriz_p = matriz_p.sort_values(["TOTAL", "PROFESIONAL"], ascending=[False, True]).reset_index(drop=True)
+            render_matriz_corporativa(matriz_p, f"Ingresos_Profesional_{mes_actual_p}.xlsx", "PROFESIONAL")
 
         # Gráfico de barras de ingresos por día
         st.subheader(f"📊 Evolución de Ingresos Diarios ({mes_actual_p})")
         df_bar = pd.DataFrame({
             "Día": cols_dias,
-            "Ingresos": [int(matriz[c].sum()) for c in cols_dias]
+            "Ingresos": [int(matriz_g[c].sum()) for c in cols_dias]
         })
         fig_ing = px.bar(
             df_bar, x="Día", y="Ingresos", text="Ingresos",
@@ -939,7 +961,6 @@ elif mod == "Ingresos Diarios":
             margin=dict(t=30, b=20, l=10, r=10), height=360
         )
         st.plotly_chart(fig_ing, use_container_width=True)
-
 
 
 
