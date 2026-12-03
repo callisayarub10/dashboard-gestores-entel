@@ -321,7 +321,7 @@ with st.sidebar:
             ("🚦 Semáforo de Posiciones", "Semáforo de Posiciones"),
             ("📈 Ventas Conectadas FTTH", "Ventas Conectadas"),
             ("⏳ Pendientes y Seguimiento", "Pendientes y Seguimiento"),
-            ("💳 Cartera y Mora FTTH", "Cartera y Mora"),
+            ("💳 Mora Preventiva", "Cartera y Mora"),
             ("📅 Histórico MTD vs LMTD", "Historico MTD"),
             ("📝 Ingresos Diarios", "Ingresos Diarios")
         ]:
