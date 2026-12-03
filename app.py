@@ -183,6 +183,51 @@ def sincronizar_historico(fact_ventas, dim_gestores):
     return df_h
 
 fact_historico = sincronizar_historico(fact_ventas, dim_gestores)
+ARCHIVO_INGRESOS = os.path.join(CARPETA_DATOS, "historico_ingresos.csv")
+
+def sincronizar_ingresos(fact_pendientes, dim_gestores):
+    os.makedirs(CARPETA_DATOS, exist_ok=True)
+    cols = ["ID_UNICO", "FECHA_ING_DT", "SOLICITUD", "CLIENTE", "ESTADO", "EDV_LIMPIO", "PROFESIONAL"]
+    if os.path.exists(ARCHIVO_INGRESOS):
+        try:
+            df_i = pd.read_csv(ARCHIVO_INGRESOS, dtype=str)
+        except Exception:
+            df_i = pd.DataFrame(columns=cols)
+    else:
+        df_i = pd.DataFrame(columns=cols)
+
+    if fact_pendientes is not None and not fact_pendientes.empty:
+        col_fec = next((c for c in fact_pendientes.columns if any(k in c for k in ["FECHA_INGRESO", "FECHA INGRESO", "FEC_ING", "FECHA_SOL", "FECHA CREA", "FECHA"])), None)
+        if col_fec:
+            mapa_prof = dict(zip(dim_gestores["EDV_LIMPIO"], dim_gestores["PROFESIONAL"])) if not dim_gestores.empty else {}
+            nuevo = pd.DataFrame()
+            f_dt = pd.to_datetime(fact_pendientes[col_fec], dayfirst=True, errors="coerce")
+            nuevo["FECHA_ING_DT"] = f_dt.dt.strftime("%Y-%m-%d").fillna("")
+
+            col_sol = "SOLICITUD" if "SOLICITUD" in fact_pendientes.columns else None
+            nuevo["SOLICITUD"] = fact_pendientes[col_sol].astype(str).str.strip() if col_sol else ""
+
+            col_cli = next((c for c in fact_pendientes.columns if "CLIENTE" in c or ("NOMBRE" in c and "EDV" not in c)), None)
+            nuevo["CLIENTE"] = fact_pendientes[col_cli].astype(str).str.strip() if col_cli else "-"
+
+            col_est = next((c for c in fact_pendientes.columns if "ESTADO" in c or "TAREA" in c), None)
+            nuevo["ESTADO"] = fact_pendientes[col_est].astype(str).str.strip() if col_est else "-"
+
+            nuevo["EDV_LIMPIO"] = fact_pendientes["EDV_LIMPIO"].astype(str).str.strip()
+            nuevo["PROFESIONAL"] = nuevo["EDV_LIMPIO"].map(mapa_prof).fillna("SIN ASIGNAR")
+
+            nuevo["ID_UNICO"] = nuevo.apply(
+                lambda r: r["SOLICITUD"] if r["SOLICITUD"] not in ["", "nan", "None"] else f"{r['FECHA_ING_DT']}_{r['EDV_LIMPIO']}_{r['CLIENTE']}",
+                axis=1
+            )
+            nuevo = nuevo[nuevo["FECHA_ING_DT"] != ""].copy()
+
+            df_i = pd.concat([df_i, nuevo], ignore_index=True)
+            df_i = df_i.drop_duplicates(subset=["ID_UNICO"], keep="last")
+            df_i.to_csv(ARCHIVO_INGRESOS, index=False, encoding="utf-8-sig")
+    return df_i
+
+fact_ingresos_hist = sincronizar_ingresos(fact_pendientes, dim_gestores)
 
 
 if "autenticado" not in st.session_state:
@@ -778,89 +823,122 @@ elif mod == "Historico MTD":
                 render_tabla_corporativa(tabla_hist, "Historico_Ventas_Gestor.xlsx", cols_negrita=["CUENTA", "GESTOR"])
 
 elif mod == "Ingresos Diarios":
-    st.subheader("📝 Control de Ingresos Diarios (Cierre de Jornada)")
-    df_ing = fact_pendientes.copy() if not fact_pendientes.empty else pd.DataFrame()
-    col_fec_ing = next((c for c in df_ing.columns if any(k in c for k in ["FECHA_INGRESO", "FECHA INGRESO", "FEC_ING", "FECHA_SOL", "FECHA CREA", "FECHA"])), None) if not df_ing.empty else None
-
-    if df_ing.empty or not col_fec_ing:
-        st.info("No se encontraron fechas de ingreso en la base de pendientes cargada.")
+    st.subheader("📝 Matriz de Ingresos Diarios del Mes (Acumulado Mañana/Tarde)")
+    if fact_ingresos_hist.empty:
+        st.info("Aún no hay ingresos guardados. Sube la base de Pendientes para iniciar el registro diario.")
     else:
-        df_ing["FEC_ING_DT"] = pd.to_datetime(df_ing[col_fec_ing], dayfirst=True, errors="coerce").dt.date
-        fechas_disp = sorted(df_ing["FEC_ING_DT"].dropna().unique().tolist(), reverse=True)
+        df_ih = fact_ingresos_hist.copy()
+        df_ih["DT"] = pd.to_datetime(df_ih["FECHA_ING_DT"], errors="coerce")
+        df_ih = df_ih.dropna(subset=["DT"]).copy()
 
-        if not fechas_disp:
-            st.warning("No se pudieron interpretar las fechas de ingreso del archivo de pendientes.")
-        else:
-            c_f1, c_f2 = st.columns([1.2, 2.8])
-            with c_f1:
-                fecha_sel = st.selectbox("📅 Seleccionar Fecha de Ingreso:", fechas_disp, index=0)
-            with c_f2:
-                canales_disp = ["TODOS"] + sorted(dim_filtrada["CANAL"].unique().tolist()) if "CANAL" in dim_filtrada.columns else ["TODOS", "GESTORES"]
-                canal_sel = st.selectbox("🏢 Filtrar por Canal:", canales_disp, index=0)
+        # Detectar mes actual automáticamente (hora Bolivia UTC-4)
+        ahora_bo = pd.Timestamp.utcnow() - pd.Timedelta(hours=4)
+        mes_actual_p = ahora_bo.to_period("M")
 
-            dim_canal = dim_filtrada.copy()
-            if canal_sel != "TODOS" and "CANAL" in dim_canal.columns:
-                dim_canal = dim_canal[dim_canal["CANAL"] == canal_sel]
+        df_mes = df_ih[(df_ih["DT"].dt.to_period("M") == mes_actual_p) & (df_ih["EDV_LIMPIO"].isin(gestores_activos))].copy()
 
-            ing_dia = df_ing[(df_ing["FEC_ING_DT"] == fecha_sel) & (df_ing["EDV_LIMPIO"].isin(dim_canal["EDV_LIMPIO"]))].copy()
+        c_f1, c_f2 = st.columns([2, 2])
+        with c_f1:
+            canales_disp = ["TODOS"] + sorted(dim_filtrada["CANAL"].unique().tolist()) if "CANAL" in dim_filtrada.columns else ["TODOS", "GESTORES"]
+            canal_sel = st.selectbox("🏢 Filtrar por Canal:", canales_disp, index=0)
+        with c_f2:
+            dia_max = int(ahora_bo.day)
+            if not df_mes.empty:
+                dia_max = max(dia_max, int(df_mes["DT"].dt.day.max()))
+            dias_lista = list(range(1, dia_max + 1))
+            dia_foco = st.selectbox("📅 Día para resumen de cierre:", dias_lista, index=len(dias_lista) - 1, format_func=lambda d: f"{d:02d}-{mes_actual_p.strftime('%b').lower()}")
 
-            cols_base = ["PROFESIONAL", "EDV_LIMPIO"] + (["CANAL"] if "CANAL" in dim_canal.columns else [])
-            res_ing = dim_canal[cols_base].rename(columns={"EDV_LIMPIO": "GESTOR"}).copy()
-            conteo_ing = ing_dia.groupby("EDV_LIMPIO").size().reset_index(name="INGRESOS_DIA")
-            res_ing = res_ing.merge(conteo_ing, left_on="GESTOR", right_on="EDV_LIMPIO", how="left").drop(columns=["EDV_LIMPIO"], errors="ignore")
-            res_ing["INGRESOS_DIA"] = res_ing["INGRESOS_DIA"].fillna(0).astype(int)
-            res_ing["ESTADO JORNADA"] = res_ing["INGRESOS_DIA"].apply(lambda x: "CON INGRESOS" if x > 0 else "SIN INGRESOS")
-            res_ing = res_ing.sort_values(["INGRESOS_DIA", "PROFESIONAL", "GESTOR"], ascending=[False, True, True])
+        dim_canal = dim_filtrada.copy()
+        if canal_sel != "TODOS" and "CANAL" in dim_canal.columns:
+            dim_canal = dim_canal[dim_canal["CANAL"] == canal_sel]
 
-            tot_ing_dia = int(res_ing["INGRESOS_DIA"].sum())
-            con_ing = int((res_ing["INGRESOS_DIA"] > 0).sum())
-            sin_ing = int((res_ing["INGRESOS_DIA"] == 0).sum())
+        df_mes = df_mes[df_mes["EDV_LIMPIO"].isin(dim_canal["EDV_LIMPIO"])].copy()
 
-            ik1, ik2, ik3 = st.columns(3)
-            with ik1:
-                st.markdown(f'<div class="kpi-card"><div class="kpi-title">TOTAL INGRESOS ({fecha_sel})</div><div class="kpi-value">{tot_ing_dia}</div><div class="kpi-sub">Solicitudes ingresadas en el día</div></div>', unsafe_allow_html=True)
-            with ik2:
-                st.markdown(f'<div class="kpi-card"><div class="kpi-title">GESTORES CON VENTA</div><div class="kpi-value">{con_ing}</div><div class="kpi-sub"><span class="kpi-green">Registraron al menos 1 ingreso</span></div></div>', unsafe_allow_html=True)
-            with ik3:
-                st.markdown(f'<div class="kpi-card"><div class="kpi-title">GESTORES EN CERO (0)</div><div class="kpi-value">{sin_ing}</div><div class="kpi-sub"><span class="kpi-red">Requieren seguimiento hoy</span></div></div>', unsafe_allow_html=True)
+        # Construir columnas de días del mes: 01-dic, 02-dic, etc.
+        meses_es = {1: "ene", 2: "feb", 3: "mar", 4: "abr", 5: "may", 6: "jun", 7: "jul", 8: "ago", 9: "sep", 10: "oct", 11: "nov", 12: "dic"}
+        abr_mes = meses_es[ahora_bo.month]
+        cols_dias = [f"{d:02d}-{abr_mes}" for d in dias_lista]
 
-            st.write("")
-            itab1, itab2, itab3 = st.tabs(["🚨 Seguimiento por Gestor", "👔 Resumen por Profesional", "📋 Detalle de Solicitudes del Día"])
-            with itab1:
-                render_tabla_corporativa(
-                    res_ing,
-                    f"Ingresos_Diarios_{fecha_sel}.xlsx",
-                    reglas_pildora={"ESTADO JORNADA": lambda v: "pill-green" if v == "CON INGRESOS" else "pill-red"},
-                    cols_negrita=["GESTOR", "INGRESOS_DIA"]
-                )
-            with itab2:
-                res_ing_prof = res_ing.groupby("PROFESIONAL").agg(
-                    TOTAL_GESTORES=("GESTOR", "count"),
-                    CON_INGRESOS=("INGRESOS_DIA", lambda s: int((s > 0).sum())),
-                    SIN_INGRESOS=("INGRESOS_DIA", lambda s: int((s == 0).sum())),
-                    TOTAL_VENTAS_DIA=("INGRESOS_DIA", "sum")
-                ).reset_index().sort_values("TOTAL_VENTAS_DIA", ascending=False)
-                render_tabla_corporativa(
-                    res_ing_prof,
-                    f"Ingresos_Profesional_{fecha_sel}.xlsx",
-                    reglas_pildora={"SIN_INGRESOS": lambda v: "pill-red" if int(v) > 0 else "pill-green"},
-                    cols_negrita=["PROFESIONAL", "TOTAL_VENTAS_DIA"]
-                )
-            with itab3:
-                if ing_dia.empty:
-                    st.info("No hay solicitudes registradas para esta fecha con los filtros seleccionados.")
+        matriz = dim_canal[["EDV_LIMPIO"]].rename(columns={"EDV_LIMPIO": "GESTOR"}).copy()
+        for d, col_d in zip(dias_lista, cols_dias):
+            sub_d = df_mes[df_mes["DT"].dt.day == d].groupby("EDV_LIMPIO").size()
+            matriz[col_d] = matriz["GESTOR"].map(sub_d).fillna(0).astype(int)
+
+        matriz["TOTAL"] = matriz[cols_dias].sum(axis=1).astype(int)
+        matriz = matriz.sort_values(["TOTAL", "GESTOR"], ascending=[False, True]).reset_index(drop=True)
+
+        col_foco_str = f"{dia_foco:02d}-{abr_mes}"
+        tot_mes_ing = int(matriz["TOTAL"].sum())
+        tot_dia_foco = int(matriz[col_foco_str].sum()) if col_foco_str in matriz.columns else 0
+        sin_ing_foco = int((matriz[col_foco_str] == 0).sum()) if col_foco_str in matriz.columns else 0
+
+        ik1, ik2, ik3 = st.columns(3)
+        with ik1:
+            st.markdown(f'<div class="kpi-card"><div class="kpi-title">INGRESOS DEL DÍA ({col_foco_str})</div><div class="kpi-value">{tot_dia_foco}</div><div class="kpi-sub">Solicitudes ingresadas en el día</div></div>', unsafe_allow_html=True)
+        with ik2:
+            st.markdown(f'<div class="kpi-card"><div class="kpi-title">ACUMULADO MES ({abr_mes.upper()})</div><div class="kpi-value">{tot_mes_ing}</div><div class="kpi-sub"><span class="kpi-green">Guardado mañana y tarde</span></div></div>', unsafe_allow_html=True)
+        with ik3:
+            st.markdown(f'<div class="kpi-card"><div class="kpi-title">EN CERO EL {col_foco_str}</div><div class="kpi-value">{sin_ing_foco}</div><div class="kpi-sub"><span class="kpi-red">Gestores sin ingreso ese día</span></div></div>', unsafe_allow_html=True)
+
+        st.write("")
+
+        # Tabla HTML idéntica a tu diseño (verde > 0, crema/rojo = 0, fila TOTAL abajo)
+        html_tbl = '<div class="corp-table-card"><table class="corp-table"><thead><tr>'
+        html_tbl += '<th style="text-align:left; background:#9BC2E6; color:#0F172A;">GESTOR</th>'
+        for c in cols_dias:
+            html_tbl += f'<th style="background:#9BC2E6; color:#0F172A;">{c}</th>'
+        html_tbl += '<th style="background:#9BC2E6; color:#0F172A;">TOTAL</th></tr></thead><tbody>'
+
+        for _, row in matriz.iterrows():
+            html_tbl += f'<tr><td style="text-align:left; font-weight:700; color:#0F172A;">{row["GESTOR"]}</td>'
+            for c in cols_dias:
+                val = int(row[c])
+                if val > 0:
+                    html_tbl += f'<td style="background-color:#6EE7B7; color:#065F46; font-weight:700;">{val}</td>'
                 else:
-                    col_sol = "SOLICITUD" if "SOLICITUD" in ing_dia.columns else ing_dia.columns[0]
-                    col_cli_i = next((c for c in ing_dia.columns if "CLIENTE" in c or ("NOMBRE" in c and "EDV" not in c)), None)
-                    col_est_i = next((c for c in ing_dia.columns if "ESTADO" in c or "TAREA" in c), None)
-                    det_i = pd.DataFrame({
-                        "FECHA INGRESO": ing_dia[col_fec_ing].astype(str),
-                        "SOLICITUD": ing_dia[col_sol].astype(str),
-                        "CLIENTE": ing_dia[col_cli_i].astype(str) if col_cli_i else "-",
-                        "ESTADO / TAREA": ing_dia[col_est_i].astype(str) if col_est_i else "-",
-                        "GESTOR": ing_dia["EDV_LIMPIO"]
-                    })
-                    render_tabla_corporativa(det_i, f"Detalle_Ingresos_{fecha_sel}.xlsx", cols_negrita=["SOLICITUD", "GESTOR"])
+                    html_tbl += f'<td style="background-color:#FEF3C7; color:#DC2626; font-weight:700;">0</td>'
+            html_tbl += f'<td style="background-color:#EFF6FF; color:#0F172A; font-weight:800;">{int(row["TOTAL"])}</td></tr>'
+
+        # Fila TOTAL por día al final de la tabla
+        html_tbl += '<tr style="border-top:2px solid #94A3B8;"><td style="text-align:left; background:#D9E1F2; font-weight:800; color:#0F172A;">TOTAL DÍA</td>'
+        for c in cols_dias:
+            suma_c = int(matriz[c].sum())
+            html_tbl += f'<td style="background:#D9E1F2; font-weight:800; color:#0F172A;">{suma_c}</td>'
+        html_tbl += f'<td style="background:#B4C6E7; font-weight:900; color:#0F172A;">{tot_mes_ing}</td></tr>'
+        html_tbl += '</tbody></table></div>'
+
+        st.markdown(html_tbl, unsafe_allow_html=True)
+
+        # Botón de descarga Excel de la matriz
+        buf_mat = io.BytesIO()
+        fila_tot_df = pd.DataFrame([{"GESTOR": "TOTAL DÍA", **{c: int(matriz[c].sum()) for c in cols_dias}, "TOTAL": tot_mes_ing}])
+        matriz_export = pd.concat([matriz, fila_tot_df], ignore_index=True)
+        with pd.ExcelWriter(buf_mat, engine="openpyxl") as writer:
+            matriz_export.to_excel(writer, index=False, sheet_name="Ingresos_Diarios")
+        st.download_button(
+            label="📗 Descargar Matriz de Ingresos (Excel)",
+            data=buf_mat.getvalue(),
+            file_name=f"Matriz_Ingresos_{mes_actual_p}.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+
+        # Gráfico de barras de ingresos por día
+        st.subheader(f"📊 Evolución de Ingresos Diarios ({mes_actual_p})")
+        df_bar = pd.DataFrame({
+            "Día": cols_dias,
+            "Ingresos": [int(matriz[c].sum()) for c in cols_dias]
+        })
+        fig_ing = px.bar(
+            df_bar, x="Día", y="Ingresos", text="Ingresos",
+            color_discrete_sequence=["#5B21B6"]
+        )
+        fig_ing.update_traces(textposition="outside", textfont=dict(size=13, color="#0F172A"))
+        fig_ing.update_layout(
+            plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
+            xaxis_title="Fecha de Ingreso", yaxis_title="Cantidad de Ventas Ingresadas",
+            margin=dict(t=30, b=20, l=10, r=10), height=360
+        )
+        st.plotly_chart(fig_ing, use_container_width=True)
 
 
 
