@@ -98,6 +98,52 @@ def guardar_clave(usuario, nueva_clave):
     with open(ARCHIVO_CLAVES, "w", encoding="utf-8") as f:
         json.dump(claves, f, indent=2)
 
+import time
+import hashlib
+
+ARCHIVO_SESIONES = os.path.join(CARPETA_DATOS, "sesiones_activas.json")
+DURACION_SESION_SEG = 10 * 60  # 10 minutos activo
+
+def crear_token_sesion(usuario, rol, iniciales):
+    os.makedirs(CARPETA_DATOS, exist_ok=True)
+    sesiones = {}
+    if os.path.exists(ARCHIVO_SESIONES):
+        try:
+            with open(ARCHIVO_SESIONES, "r", encoding="utf-8") as f:
+                sesiones = json.load(f)
+        except Exception:
+            sesiones = {}
+    ahora = time.time()
+    sesiones = {k: v for k, v in sesiones.items() if ahora - v.get("ts", 0) < DURACION_SESION_SEG}
+    token = hashlib.sha256(f"{usuario}_{ahora}".encode()).hexdigest()[:24]
+    sesiones[token] = {"usuario": usuario, "rol": rol, "iniciales": iniciales, "ts": ahora}
+    with open(ARCHIVO_SESIONES, "w", encoding="utf-8") as f:
+        json.dump(sesiones, f)
+    st.query_params["sid"] = token
+
+def validar_token_sesion():
+    token = st.query_params.get("sid", None)
+    if not token or not os.path.exists(ARCHIVO_SESIONES):
+        return False
+    try:
+        with open(ARCHIVO_SESIONES, "r", encoding="utf-8") as f:
+            sesiones = json.load(f)
+        datos = sesiones.get(token)
+        if datos and (time.time() - datos.get("ts", 0) < DURACION_SESION_SEG):
+            st.session_state.autenticado = True
+            st.session_state.usuario = datos["usuario"]
+            st.session_state.rol = datos["rol"]
+            st.session_state.iniciales = datos["iniciales"]
+            sesiones[token]["ts"] = time.time()
+            with open(ARCHIVO_SESIONES, "w", encoding="utf-8") as f:
+                json.dump(sesiones, f)
+            return True
+    except Exception:
+        pass
+    return False
+
+
+
 def sincronizar_historico(fact_ventas, dim_gestores):
     os.makedirs(CARPETA_DATOS, exist_ok=True)
     cols = ["CUENTA_STR", "FECHA_DT", "FECHA_TXT", "CUENTA", "CLIENTE", "PLAN", "LOCALIDAD", "EDV_LIMPIO", "PROFESIONAL"]
@@ -144,6 +190,9 @@ if "autenticado" not in st.session_state:
     st.session_state.rol = None
     st.session_state.usuario = None
     st.session_state.iniciales = "RO"
+if not st.session_state.autenticado:
+    validar_token_sesion()
+
 if "modulo_activo" not in st.session_state:
     st.session_state.modulo_activo = "Semáforo de Posiciones"
 if not st.session_state.autenticado:
@@ -161,18 +210,22 @@ if not st.session_state.autenticado:
             if user_input in ["ADMIN", "RUBEN", "RUBEN OMAR CALLISAYA"] and pass_input == "admin2026":
                 st.session_state.autenticado, st.session_state.rol = True, "ADMIN"
                 st.session_state.usuario, st.session_state.iniciales = "Ruben Omar Callisaya", "RO"
+                crear_token_sesion(st.session_state.usuario, st.session_state.rol, st.session_state.iniciales)
                 st.rerun()
             elif (user_input == "DANILO" or user_input.startswith("DANILO ")) and pass_input == "admin2026":
                 st.session_state.autenticado, st.session_state.rol = True, "ADMIN"
                 st.session_state.usuario, st.session_state.iniciales = "Danilo (Jefatura)", "DN"
+                crear_token_sesion(st.session_state.usuario, st.session_state.rol, st.session_state.iniciales)
                 st.rerun()
             elif user_input in profesionales and pass_input == claves_guardadas.get(user_input, "1234"):
                 st.session_state.autenticado, st.session_state.rol = True, "PROFESIONAL"
                 st.session_state.usuario, st.session_state.iniciales = user_input, user_input[:2]
+                crear_token_sesion(st.session_state.usuario, st.session_state.rol, st.session_state.iniciales)
                 st.rerun()
             elif user_input in gestores_set and pass_input == claves_guardadas.get(user_input, "1234"):
                 st.session_state.autenticado, st.session_state.rol = True, "GESTOR"
                 st.session_state.usuario, st.session_state.iniciales = user_input, user_input[:2]
+                crear_token_sesion(st.session_state.usuario, st.session_state.rol, st.session_state.iniciales)
                 st.rerun()
             else:
                 st.error("Usuario o contraseña incorrectos.")
@@ -253,6 +306,7 @@ with st.sidebar:
     st.markdown(f'<div class="perfil-footer"><div style="display:flex; align-items:center;"><div class="avatar-ro">{st.session_state.iniciales}</div><div><div style="font-weight:bold; font-size:13px;">{st.session_state.usuario}</div><div style="font-size:10px; color:#C4B5FD;">{perfil_sub}</div></div></div></div>', unsafe_allow_html=True)
     if st.button("🚪 Cerrar Sesión", use_container_width=True):
         st.session_state.autenticado = False
+        st.query_params.clear()
         st.rerun()
 
 st.markdown("""
