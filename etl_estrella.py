@@ -104,12 +104,12 @@ def cargar_esquema_estrella():
                 pend["CUENTA_STR"] = normalizar_cuenta(pend[col_cta_p]) if col_cta_p else ""
 
             # Excluir únicamente las cuentas de Columna R que ya figuran instaladas en Columna AA
-            pend = pend[(pend["CUENTA_STR"] == "") | (~pend["CUENTA_STR"].isin(cuentas_conectadas))].copy()
-            col_tarea = next((c for c in pend.columns if "TAREA" in c.upper()), None)
-            if col_tarea:
+        pend = pend[(pend["CUENTA_STR"] == "") | (~pend["CUENTA_STR"].isin(cuentas_conectadas))].copy()
+        col_tarea = next((c for c in pend.columns if "TAREA" in c.upper()), None)
+        if col_tarea:
             pend = pend[~limpiar_texto(pend[col_tarea]).str.replace("Ó", "O").str.contains("EDITAR REPORTE INSTALACION", na=False)].copy()
+        fact_pendientes = pend
 
-            fact_pendientes = pend
 
     # 3. Cartera y Mora
     fact_mora = pd.DataFrame(columns=["EDV_LIMPIO"])
