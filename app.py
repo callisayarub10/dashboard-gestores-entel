@@ -599,7 +599,7 @@ elif mod == "Pendientes y Seguimiento":
         df_p = df_p[df_p.astype(str).apply(lambda x: x.str.contains(busq_cuenta, case=False, na=False)).any(axis=1)]
     if busq_texto and not df_p.empty:
         df_p = df_p[df_p.astype(str).apply(lambda x: x.str.contains(busq_texto, case=False, na=False)).any(axis=1)]
-    df_p = df_p[~df_p.astype(str).apply(lambda r: r.str.upper().str.replace("Ó", "O").str.contains("EDIT|REPORTE INSTALACION|INSTALLATION REPORT", na=False)).any(axis=1)].copy()
+    df_p = df_p[~df_p.astype(str).apply(lambda r: r.str.upper().str.replace("Ó", "O").str.contains("EDIT|REPORTE INSTALACION|INSTALLATION REPORT|REVISION|REVIEW", na=False)).any(axis=1)].copy()
     
     if not df_p.empty:
         t_series = df_p["ULTIMA_TAREA"].fillna("").astype(str).str.upper() if "ULTIMA_TAREA" in df_p.columns else pd.Series("", index=df_p.index)
