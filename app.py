@@ -600,8 +600,10 @@ elif mod == "Pendientes y Seguimiento":
     if busq_texto and not df_p.empty:
         df_p = df_p[df_p.astype(str).apply(lambda x: x.str.contains(busq_texto, case=False, na=False)).any(axis=1)]
 
-        if "ULTIMA_TAREA" in df_p.columns:
-            df_p = df_p[~df_p["ULTIMA_TAREA"].fillna("").astype(str).str.upper().str.replace("Ó", "O").str.contains("EDITAR REPORTE INSTALACION|EDIT INSTALL", na=False)].copy()
+        col_t = next((c for c in df_p.columns if "TAREA" in str(c).upper()), None)
+        if col_t:
+            df_p = df_p[~df_p[col_t].fillna("").astype(str).str.upper().str.replace("Ó", "O").str.contains("EDITAR REPORTE|EDIT INSTALL|INSTALL REPORT", na=False)].copy()
+
     
     if not df_p.empty:
         t_series = df_p["ULTIMA_TAREA"].fillna("").astype(str).str.upper() if "ULTIMA_TAREA" in df_p.columns else pd.Series("", index=df_p.index)
