@@ -340,6 +340,23 @@ with st.sidebar:
                         f.write(arch.getbuffer())
                 st.cache_data.clear()
                 st.rerun()
+        with st.expander("🔑 Restablecer clave de gestor"):
+            claves_act = cargar_claves()
+            lista_gestores = sorted(list(gestores_set)) if "gestores_set" in locals() else sorted(list(claves_act.keys()))
+            if lista_gestores:
+                gestor_sel = st.selectbox("Selecciona el gestor:", lista_gestores, key="sel_reset_clave")
+                tiene_personalizada = gestor_sel in claves_act
+                st.caption("Estado: Clave personalizada" if tiene_personalizada else "Estado: Usando clave por defecto (1234)")
+                if st.button("Restablecer a 1234", key="btn_reset_clave", use_container_width=True):
+                    if gestor_sel in claves_act:
+                        del claves_act[gestor_sel]
+                        with open(ARCHIVO_CLAVES, "w", encoding="utf-8") as f:
+                            json.dump(claves_act, f, indent=2)
+                    st.success(f"Clave de {gestor_sel} restablecida a 1234.")
+            else:
+                st.info("No hay gestores cargados.")
+
+    
     with st.expander("🔑 Cambiar Contraseña"):
         clave_actual = st.text_input("Contraseña actual", type="password", key="c_act").strip()
         clave_nueva = st.text_input("Nueva contraseña", type="password", key="c_nva").strip()
