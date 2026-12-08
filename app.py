@@ -342,7 +342,7 @@ with st.sidebar:
                 st.rerun()
         with st.expander("🔑 Restablecer clave de gestor"):
             claves_act = cargar_claves()
-            col_g = dim_gestores.columns[0]
+            col_g = dim_gestores.columns[1]
             lista_gestores = sorted(dim_gestores[col_g].dropna().astype(str).str.strip().str.upper().unique().tolist())
             
             if lista_gestores:
