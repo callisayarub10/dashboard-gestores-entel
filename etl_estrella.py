@@ -107,7 +107,7 @@ def cargar_esquema_estrella():
             pend = pend[(pend["CUENTA_STR"] == "") | (~pend["CUENTA_STR"].isin(cuentas_conectadas))].copy()
             col_tarea = next((c for c in pend.columns if "TAREA" in c.upper()), None)
             if col_tarea:
-                pend = pend[~pend[col_tarea].astype(str).str.upper().str.replace("Ó", "O").str.contains("EDITAR REPORTE INSTALACION", na=False)].copy()
+            pend = pend[~limpiar_texto(pend[col_tarea]).str.replace("Ó", "O").str.contains("EDITAR REPORTE INSTALACION", na=False)].copy()
 
             fact_pendientes = pend
 
