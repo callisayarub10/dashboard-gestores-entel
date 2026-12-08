@@ -105,8 +105,9 @@ def cargar_esquema_estrella():
 
             # Excluir únicamente las cuentas de Columna R que ya figuran instaladas en Columna AA
             pend = pend[(pend["CUENTA_STR"] == "") | (~pend["CUENTA_STR"].isin(cuentas_conectadas))].copy()
-            if "ULTIMA_TAREA" in pend.columns:
-                pend = pend[~pend["ULTIMA_TAREA"].astype(str).str.upper().str.replace("Ó", "O").str.contains("EDITAR REPORTE INSTALACION", na=False)].copy()
+            col_tarea = next((c for c in pend.columns if "TAREA" in c.upper()), None)
+            if col_tarea:
+                pend = pend[~pend[col_tarea].astype(str).str.upper().str.replace("Ó", "O").str.contains("EDITAR REPORTE INSTALACION", na=False)].copy()
 
             fact_pendientes = pend
 
