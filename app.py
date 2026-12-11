@@ -496,6 +496,11 @@ def render_tabla_corporativa(df, nombre_excel, reglas_pildora=None, cols_negrita
 mod = st.session_state.modulo_activo
 
 if mod == "Semáforo de Posiciones":
+    col_f_sem = next((c for c in v_filt.columns if "FECHA" in str(c).upper()), None)
+    if col_f_sem and not v_filt.empty:
+        _dt_sem = pd.to_datetime(v_filt[col_f_sem], dayfirst=True, errors="coerce")
+        v_filt = v_filt[_dt_sem.dt.to_period("M") == (pd.Timestamp.utcnow() - pd.Timedelta(hours=4)).to_period("M")].copy()
+
     meta_total = int(dim_filtrada["OBJETIVO"].sum())
     conectadas_total = len(v_filt)
     pendientes_total = len(p_filt)
