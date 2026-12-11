@@ -549,25 +549,61 @@ if mod == "Semáforo de Posiciones":
                 max_v = max(totales_mes["VENTAS"].max(), 1)
                 fig_evol = px.bar(totales_mes, x="MES", y="VENTAS", text="VENTAS", color="MES", color_discrete_sequence=["#93C5FD", "#A5B4FC", "#C4B5FD", "#7DD3FC", "#DDD6FE", "#BAE6FD"])
                 fig_evol.update_traces(textposition="outside", textfont=dict(size=13, color="#334155"), marker_line_color="#818CF8", marker_line_width=1, hovertemplate="<b>%{x}</b><br>Ventas Conectadas: %{y}<extra></extra>")
-                fig_evol.update_layout(height=250, showlegend=False, margin=dict(l=10, r=10, t=28, b=10), plot_bgcolor="white", xaxis_title="", yaxis_title="", xaxis_type="category", xaxis=dict(fixedrange=True), yaxis=dict(fixedrange=True, range=[0, max_v * 1.18]), dragmode=False)
+                fig_evol.update_layout(height=250, showlegend=False, margin=dict(l=10, r=10, t=28, b=10), plot_bgcolor="white", xaxis_title="", yaxis_title="", xaxis_type="category", xaxis=dict(fixedrange=True), yaxis=dict(fixedrange=True, range=[0, max_v * 1.30]), dragmode=False)
                 st.plotly_chart(fig_evol, use_container_width=True, config={"displayModeBar": False})
 
     
     g1, g2 = st.columns([1.4, 1])
     with g1:
         with st.container(border=True):
-            st.markdown("**📊 Avance Diario de Ventas Conectadas**")
-            col_fecha = next((c for c in v_filt.columns if "FECHA" in c), None)
-            if col_fecha and not v_filt.empty:
-                df_dia = v_filt.copy()
-                df_dia["FECHA_DT"] = pd.to_datetime(df_dia[col_fecha], dayfirst=True, errors="coerce")
-                df_dia = df_dia.dropna(subset=["FECHA_DT"]).sort_values("FECHA_DT")
-                df_dia["DIA_TXT"] = df_dia["FECHA_DT"].dt.strftime("%d %b")
-                res_dia = df_dia.groupby(["FECHA_DT", "DIA_TXT"]).size().reset_index(name="VENTAS").sort_values("FECHA_DT")
-                fig_bar = px.bar(res_dia, x="DIA_TXT", y="VENTAS", text="VENTAS", color_discrete_sequence=["#1E3A8A"])
-                fig_bar.update_traces(textposition="outside")
-                fig_bar.update_layout(height=280, margin=dict(l=10, r=10, t=20, b=10), plot_bgcolor="white", xaxis_title="", yaxis_title="", xaxis_type="category")
-                st.plotly_chart(fig_bar, width="stretch")
+            st.markdown("**📈 Avance Diario de Ventas Conectadas (Mes Actual vs Mes Anterior)**")
+            mes_act_bo = (pd.Timestamp.utcnow() - pd.Timedelta(hours=4)).to_period("M")
+            mes_ant_bo = mes_act_bo - 1
+            df_base_comp = historico_ventas.copy() if "historico_ventas" in locals() and not historico_ventas.empty else v_filt.copy()
+            col_g_comp = next((c for c in ["GESTOR", "EDV_LIMPIO"] if c in df_base_comp.columns), None)
+            if col_g_comp:
+                gestores_vis = set(dim_filtrada["EDV_LIMPIO"].astype(str).str.strip().str.upper())
+                df_base_comp = df_base_comp[df_base_comp[col_g_comp].astype(str).str.strip().str.upper().isin(gestores_vis)].copy()
+            col_f_comp = next((c for c in df_base_comp.columns if "FECHA" in str(c).upper()), None)
+            if col_f_comp and not df_base_comp.empty:
+                df_base_comp["DT_C"] = pd.to_datetime(df_base_comp[col_f_comp], dayfirst=True, errors="coerce")
+                df_base_comp = df_base_comp.dropna(subset=["DT_C"]).copy()
+                df_base_comp["PER_C"] = df_base_comp["DT_C"].dt.to_period("M")
+                df_base_comp["DIA_NUM"] = df_base_comp["DT_C"].dt.day
+
+                df_act = df_base_comp[df_base_comp["PER_C"] == mes_act_bo].groupby("DIA_NUM").size().reset_index(name="VENTAS")
+                df_ant = df_base_comp[df_base_comp["PER_C"] == mes_ant_bo].groupby("DIA_NUM").size().reset_index(name="VENTAS")
+
+                dias_base = pd.DataFrame({"DIA_NUM": list(range(1, 32))})
+                df_ant_plot = dias_base.merge(df_ant, on="DIA_NUM", how="left").fillna({"VENTAS": 0})
+                max_dia_act = int(df_act["DIA_NUM"].max()) if not df_act.empty else 0
+                df_act_plot = pd.DataFrame({"DIA_NUM": list(range(1, max_dia_act + 1))}).merge(df_act, on="DIA_NUM", how="left").fillna({"VENTAS": 0}) if max_dia_act > 0 else pd.DataFrame(columns=["DIA_NUM", "VENTAS"])
+
+                import plotly.graph_objects as go
+                fig_line = go.Figure()
+                fig_line.add_trace(go.Scatter(
+                    x=df_ant_plot["DIA_NUM"], y=df_ant_plot["VENTAS"],
+                    mode="lines+markers", name="Mes Anterior",
+                    line=dict(color="#BAE6FD", width=2.5, shape="spline"),
+                    marker=dict(size=6, color="#BAE6FD"),
+                    hovertemplate="Día %{x}<br>Mes Anterior: <b>%{y}</b><extra></extra>"
+                ))
+                if not df_act_plot.empty:
+                    fig_line.add_trace(go.Scatter(
+                        x=df_act_plot["DIA_NUM"], y=df_act_plot["VENTAS"],
+                        mode="lines+markers", name="Mes Actual",
+                        line=dict(color="#0F294A", width=3, shape="spline"),
+                        marker=dict(size=7, color="#0F294A"),
+                        hovertemplate="Día %{x}<br>Mes Actual: <b>%{y}</b><extra></extra>"
+                    ))
+                fig_line.update_layout(
+                    height=280, margin=dict(l=10, r=10, t=35, b=10), plot_bgcolor="white",
+                    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="center", x=0.5),
+                    xaxis=dict(tickmode="linear", tick0=1, dtick=1, range=[0.5, 31.5], fixedrange=True, showgrid=False, title=""),
+                    yaxis=dict(fixedrange=True, gridcolor="#F1F5F9", title=""),
+                    dragmode=False, hovermode="x unified"
+                )
+                st.plotly_chart(fig_line, use_container_width=True, config={"displayModeBar": False})
 
     with g2:
         with st.container(border=True):
