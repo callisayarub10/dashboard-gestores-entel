@@ -74,7 +74,7 @@ def cargar_esquema_estrella():
         col_cta_v = next((c for c in ventas.columns if "CUENTA" in c), None)
         if col_cta_v:
             serie_cta = ventas[col_cta_v].iloc[:, 0] if isinstance(ventas[col_cta_v], pd.DataFrame) else ventas[col_cta_v]
-            ventas["CUENTA_STR"] = normalizar_cuenta(serie_cta)
+            ventas["CUENTA_STR"] = normalizar_cuenta(serie_cta.fillna("").astype(str))
         elif len(ventas.columns) > 26:
             ventas["CUENTA_STR"] = normalizar_cuenta(ventas.iloc[:, 26])
         else:
