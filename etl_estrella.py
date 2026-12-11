@@ -71,17 +71,23 @@ def cargar_esquema_estrella():
         if "SERVICIO" in ventas.columns:
             ventas = ventas[ventas["SERVICIO"].astype(str).str.upper().str.contains("HOGAR", na=False)]
         
-        if len(ventas.columns) > 26:
+        col_cta_v = next((c for c in ventas.columns if "CUENTA" in c), None)
+        if col_cta_v:
+            ventas["CUENTA_STR"] = normalizar_cuenta(ventas[col_cta_v])
+        elif len(ventas.columns) > 26:
             ventas["CUENTA_STR"] = normalizar_cuenta(ventas.iloc[:, 26])
         else:
-            col_cta_v = next((c for c in ventas.columns if "CUENTA" in c), None)
-            ventas["CUENTA_STR"] = normalizar_cuenta(ventas[col_cta_v]) if col_cta_v else ""
+            ventas["CUENTA_STR"] = ""
 
         ventas = ventas[ventas["CUENTA_STR"] != ""].drop_duplicates(subset=["CUENTA_STR"])
         cuentas_conectadas = set(ventas["CUENTA_STR"]) - {""}
 
         col_vend_v = next((c for c in ventas.columns if any(k in c for k in ["EJECUTIVO", "VENDEDOR", "GESTOR", "EDV"])), ventas.columns[0])
         ventas["EDV_LIMPIO"] = limpiar_texto(ventas[col_vend_v])
+
+        col_vend_v = next((c for c in ventas.columns if any(k in c for k in ["EJECUTIVO", "VENDEDOR", "GESTOR", "EDV", "NOMBRE USUARIO", "USUARIO"])), ventas.columns[0])
+        ventas["EDV_LIMPIO"] = limpiar_texto(ventas[col_vend_v])
+
         huerfanos = ventas[~ventas["EDV_LIMPIO"].isin(gestores_validos)][col_vend_v].unique().tolist()
         fact_ventas = ventas[ventas["EDV_LIMPIO"].isin(gestores_validos)].copy()
 
