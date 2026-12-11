@@ -70,7 +70,8 @@ def cargar_esquema_estrella():
         ventas = df_ventas.copy()
         ventas.columns = [str(c).strip().upper() for c in ventas.columns]
         if "SERVICIO" in ventas.columns:
-            ventas = ventas[ventas["SERVICIO"].astype(str).str.upper().str.contains("HOGAR", na=False)]
+            _srv = ventas["SERVICIO"].fillna("").astype(str).str.upper()
+            ventas = ventas[(_srv == "") | (_srv.str.contains("HOGAR|FTTH|INTERNET|TV", na=False))]
         
         col_cta_v = next((c for c in ventas.columns if "CUENTA" in c), None)
         if col_cta_v:
@@ -85,9 +86,6 @@ def cargar_esquema_estrella():
         cuentas_conectadas = set(ventas["CUENTA_STR"]) - {""}
 
         col_vend_v = next((c for c in ventas.columns if any(k in c for k in ["EJECUTIVO", "VENDEDOR", "GESTOR", "EDV"])), ventas.columns[0])
-        ventas["EDV_LIMPIO"] = limpiar_texto(ventas[col_vend_v])
-
-        col_vend_v = next((c for c in ventas.columns if any(k in c for k in ["EJECUTIVO", "VENDEDOR", "GESTOR", "EDV", "NOMBRE USUARIO", "USUARIO"])), ventas.columns[0])
         ventas["EDV_LIMPIO"] = limpiar_texto(ventas[col_vend_v])
 
         huerfanos = ventas[~ventas["EDV_LIMPIO"].isin(gestores_validos)][col_vend_v].unique().tolist()
