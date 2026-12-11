@@ -836,7 +836,7 @@ elif mod == "Historico MTD":
                 st.markdown(f'<div class="kpi-card"><div class="kpi-title">HISTÓRICO TOTAL</div><div class="kpi-value">{len(validos)}</div><div class="kpi-sub">Ventas acumuladas guardadas</div></div>', unsafe_allow_html=True)
 
             st.write("")
-            htab1, htab2 = st.tabs(["📊 Comparativo MTD vs LMTD por Gestor", "📋 Base Histórica Descargable"])
+            htab1, htab2 = st.tabs(["📊 Comparativo MTD vs LMTD por Gestor", "📅 Archivo Histórico Mensual"])
             with htab1:
                 base_comp = dim_filtrada[["PROFESIONAL", "EDV_LIMPIO"]].rename(columns={"EDV_LIMPIO": "GESTOR"}).copy()
                 g_mtd = mtd_df.groupby("EDV_LIMPIO").size().reset_index(name="MTD_ACTUAL")
@@ -853,9 +853,23 @@ elif mod == "Historico MTD":
                     cols_negrita=["GESTOR", "MTD_ACTUAL"]
                 )
             with htab2:
-                tabla_hist = hist_f[["FECHA_TXT", "CUENTA", "CLIENTE", "PLAN", "LOCALIDAD", "GESTOR" if "GESTOR" in hist_f.columns else "EDV_LIMPIO", "PROFESIONAL"]].copy()
-                tabla_hist.columns = ["FECHA INSTALACIÓN", "CUENTA", "CLIENTE", "PLAN", "LOCALIDAD", "GESTOR", "PROFESIONAL"]
-                render_tabla_corporativa(tabla_hist, "Historico_Ventas_Gestor.xlsx", cols_negrita=["CUENTA", "GESTOR"])
+                st.markdown("#### 📂 Ventas Conectadas por Meses")
+                meses_nombre = {1: "Ene", 2: "Feb", 3: "Mar", 4: "Abr", 5: "May", 6: "Jun", 7: "Jul", 8: "Ago", 9: "Sep", 10: "Oct", 11: "Nov", 12: "Dic"}
+                col_gest = "GESTOR" if "GESTOR" in hist_f.columns else "EDV_LIMPIO"
+                if not validos.empty:
+                    validos["PERIODO_M"] = validos["DT"].dt.to_period("M")
+                    periodos_ord = sorted(validos["PERIODO_M"].unique(), reverse=True)
+                    nombres_tabs = [f"Ventas {meses_nombre[p.month]} {p.year}" for p in periodos_ord]
+                    subtabs = st.tabs(nombres_tabs)
+                    for idx, per in enumerate(periodos_ord):
+                        with subtabs[idx]:
+                            df_mes_h = validos[validos["PERIODO_M"] == per].copy()
+                            tabla_m = df_mes_h[["FECHA_TXT", "CUENTA", "CLIENTE", "PLAN", "LOCALIDAD", col_gest, "PROFESIONAL"]].copy()
+                            tabla_m.columns = ["FECHA INSTALACIÓN", "CUENTA", "CLIENTE", "PLAN", "LOCALIDAD", "GESTOR", "PROFESIONAL"]
+                            nombre_xlsx = f"Ventas_{meses_nombre[per.month]}_{per.year}.xlsx"
+                            render_tabla_corporativa(tabla_m, nombre_xlsx, cols_negrita=["CUENTA", "GESTOR"])
+                else:
+                    st.info("No hay ventas con fecha válida para mostrar por mes.")
 
 elif mod == "Ingresos Diarios":
     st.subheader("📝 Control de Ingresos Diarios del Mes (Acumulado Mañana/Tarde)")
