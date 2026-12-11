@@ -513,7 +513,46 @@ if mod == "Semáforo de Posiciones":
     c6.markdown(f'<div class="kpi-card"><div class="kpi-title">👥 GESTORES ACTIVOS</div><div class="kpi-value">{gestores_activos_venta}/{len(dim_filtrada)}</div><div class="kpi-sub">Prom: <b>{round(conectadas_total/max(1,gestores_activos_venta),1)}</b> vtas</div></div>', unsafe_allow_html=True)
 
     st.markdown("<br>", unsafe_allow_html=True)
+    archivos_hist = [f for f in os.listdir(CARPETA_DATOS) if "HISTORICO" in f.upper() and "NOVIEMBRE" not in f.upper() and f.endswith((".xlsx", ".xls"))] if os.path.exists(CARPETA_DATOS) else []
+    if archivos_hist:
+        with st.container(border=True):
+            st.markdown("**📈 Evolución Histórica Mensual de Ventas Conectadas**")
+            xl_h = pd.ExcelFile(os.path.join(CARPETA_DATOS, archivos_hist[0]))
+            hoja_h = next((s for s in xl_h.sheet_names if "HIST" in s.upper()), xl_h.sheet_names[0])
+            df_h_mes = xl_h.parse(hoja_h)
+            if not any("GESTOR" in str(c).upper() or "NOMBRE" in str(c).upper() for c in df_h_mes.columns):
+                df_h_mes = xl_h.parse(hoja_h, header=1)
+            df_h_mes.columns = [str(c).strip() for c in df_h_mes.columns]
+            col_nom_h = next((c for c in df_h_mes.columns if "GESTOR" in c.upper() or "NOMBRE" in c.upper()), df_h_mes.columns[1])
+            df_h_mes[col_nom_h] = df_h_mes[col_nom_h].astype(str).str.strip().str.upper()
+            gestores_visibles = set(dim_filtrada["EDV_LIMPIO"].astype(str).str.strip().str.upper())
+            df_h_filt = df_h_mes[df_h_mes[col_nom_h].isin(gestores_visibles)].copy()
+            cols_meses = [c for c in df_h_filt.columns if any(m in c.upper() for m in ["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"])]
+            datos_evol = []
+            for cm in cols_meses:
+                df_h_filt[cm] = pd.to_numeric(df_h_filt[cm], errors="coerce").fillna(0)
+                datos_evol.append({"MES": cm, "VENTAS": int(df_h_filt[cm].sum())})
+            df_base_nd = historico_ventas.copy() if "historico_ventas" in locals() and not historico_ventas.empty else v_filt.copy()
+            col_g_nd = next((c for c in ["GESTOR", "EDV_LIMPIO"] if c in df_base_nd.columns), None)
+            if col_g_nd:
+                df_base_nd = df_base_nd[df_base_nd[col_g_nd].astype(str).str.strip().str.upper().isin(gestores_visibles)].copy()
+            col_f_nd = next((c for c in df_base_nd.columns if "FECHA" in str(c).upper()), None)
+            if col_f_nd and not df_base_nd.empty:
+                df_base_nd["DT_ND"] = pd.to_datetime(df_base_nd[col_f_nd], dayfirst=True, errors="coerce")
+                for m_num, m_lbl in [(11, "Nov-2026"), (12, "Dic-2026")]:
+                    if not any(m_lbl.upper()[:3] in d["MES"].upper() for d in datos_evol):
+                        cnt_m = int(((df_base_nd["DT_ND"].dt.year == 2026) & (df_base_nd["DT_ND"].dt.month == m_num)).sum())
+                        if cnt_m > 0:
+                            datos_evol.append({"MES": m_lbl, "VENTAS": cnt_m})
+            if datos_evol:
+                totales_mes = pd.DataFrame(datos_evol)
+                max_v = max(totales_mes["VENTAS"].max(), 1)
+                fig_evol = px.bar(totales_mes, x="MES", y="VENTAS", text="VENTAS", color="MES", color_discrete_sequence=["#93C5FD", "#A5B4FC", "#C4B5FD", "#7DD3FC", "#DDD6FE", "#BAE6FD"])
+                fig_evol.update_traces(textposition="outside", textfont=dict(size=13, color="#334155"), marker_line_color="#818CF8", marker_line_width=1, hovertemplate="<b>%{x}</b><br>Ventas Conectadas: %{y}<extra></extra>")
+                fig_evol.update_layout(height=250, showlegend=False, margin=dict(l=10, r=10, t=28, b=10), plot_bgcolor="white", xaxis_title="", yaxis_title="", xaxis_type="category", xaxis=dict(fixedrange=True), yaxis=dict(fixedrange=True, range=[0, max_v * 1.18]), dragmode=False)
+                st.plotly_chart(fig_evol, use_container_width=True, config={"displayModeBar": False})
 
+    
     g1, g2 = st.columns([1.4, 1])
     with g1:
         with st.container(border=True):
@@ -554,7 +593,7 @@ if mod == "Semáforo de Posiciones":
     ranking["TENDENCIA"] = ranking["CONECTADAS"] + ranking["PENDIENTES"]
     ranking = ranking.sort_values(by=["CONECTADAS", "OBJETIVO"], ascending=False).reset_index(drop=True)
     ranking.insert(0, "POSICIÓN", ranking.index + 1)
-    subtab1, subtab2, subtab3 = st.tabs(["👤 Por Gestor (Semáforo)", "🏢 Por Profesional", "📈 Evolución Histórica (Meses)"])
+    subtab1, subtab2 = st.tabs(["👤 Por Gestor (Semáforo)", "🏢 Por Profesional"])
 
     with subtab1:
         reglas_s = {
@@ -566,34 +605,6 @@ if mod == "Semáforo de Posiciones":
         res_prof = ranking.groupby("PROFESIONAL")[["OBJETIVO", "CONECTADAS", "DIFERENCIA", "PENDIENTES", "TENDENCIA"]].sum().reset_index()
         res_prof["% CUMP."] = (res_prof["CONECTADAS"] / res_prof["OBJETIVO"] * 100).round(1).astype(str) + "%"
         render_tabla_corporativa(res_prof, "Resumen_Profesional.xlsx", reglas_pildora={"% CUMP.": lambda v: "pill-green" if float(v.replace("%","")) >= 80 else "pill-yellow"}, cols_negrita=["PROFESIONAL", "CONECTADAS"])
-        with subtab3:
-            archivos_hist = [f for f in os.listdir(CARPETA_DATOS) if "HISTORICO" in f.upper() and "NOVIEMBRE" not in f.upper() and f.endswith((".xlsx", ".xls"))] if os.path.exists(CARPETA_DATOS) else []
-            if archivos_hist:
-                xl_h = pd.ExcelFile(os.path.join(CARPETA_DATOS, archivos_hist[0]))
-                hoja_h = next((s for s in xl_h.sheet_names if "HIST" in s.upper()), xl_h.sheet_names[0])
-                df_h_mes = xl_h.parse(hoja_h)
-                if not any("GESTOR" in str(c).upper() or "NOMBRE" in str(c).upper() for c in df_h_mes.columns):
-                    df_h_mes = xl_h.parse(hoja_h, header=1)
-                df_h_mes.columns = [str(c).strip() for c in df_h_mes.columns]
-                col_nom_h = next((c for c in df_h_mes.columns if "GESTOR" in c.upper() or "NOMBRE" in c.upper()), df_h_mes.columns[1])
-                df_h_mes[col_nom_h] = df_h_mes[col_nom_h].astype(str).str.strip().str.upper()
-                gestores_visibles = set(dim_filtrada["EDV_LIMPIO"].astype(str).str.strip().str.upper())
-                df_h_filt = df_h_mes[df_h_mes[col_nom_h].isin(gestores_visibles)].copy()
-                cols_meses = [c for c in df_h_filt.columns if any(m in c.upper() for m in ["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"])]
-                for cm in cols_meses:
-                    df_h_filt[cm] = pd.to_numeric(df_h_filt[cm], errors="coerce").fillna(0).astype(int)
-                if not df_h_filt.empty and cols_meses:
-                    totales_mes = pd.DataFrame({"MES": cols_meses, "VENTAS": [int(df_h_filt[cm].sum()) for cm in cols_meses]})
-                    fig_evol = px.bar(totales_mes, x="MES", y="VENTAS", text="VENTAS", color_discrete_sequence=["#1E3A8A"])
-                    fig_evol.update_traces(textposition="outside")
-                    fig_evol.update_layout(height=270, margin=dict(l=10, r=10, t=25, b=10), plot_bgcolor="white", xaxis_title="", yaxis_title="", xaxis_type="category", xaxis=dict(fixedrange=True), yaxis=dict(fixedrange=True), dragmode=False)
-                    st.plotly_chart(fig_evol, use_container_width=True, config={"displayModeBar": False})
-                    cols_mostrar = [c for c in [col_nom_h, "CIUDAD", "PROFESIONAL"] + cols_meses if c in df_h_filt.columns]
-                    render_tabla_corporativa(df_h_filt[cols_mostrar], "Evolucion_Historica_Gestores.xlsx", cols_negrita=[col_nom_h])
-                else:
-                    st.info("No hay registros históricos para los filtros seleccionados.")
-            else:
-                st.info("Sube el archivo HISTORICO.xlsx en 'Actualizar Bases Excel' para visualizar la evolución mensual.")
 
 elif mod == "Ventas Conectadas":
     st.subheader("📈 Detalle de Ventas Conectadas FTTH")
