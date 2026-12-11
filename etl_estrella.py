@@ -72,15 +72,10 @@ def cargar_esquema_estrella():
         if "SERVICIO" in ventas.columns:
             ventas = ventas[ventas["SERVICIO"].astype(str).str.upper().str.contains("HOGAR", na=False)]
         
-        col_cta_v = next((c for c in ventas.columns if "CUENTA" in c), None)
-        if col_cta_v:
-            serie_cta = ventas[col_cta_v].iloc[:, 0] if isinstance(ventas[col_cta_v], pd.DataFrame) else ventas[col_cta_v]
-            ventas["CUENTA_STR"] = normalizar_cuenta(serie_cta.fillna("").astype(str).str.replace(r"\.0$", "", regex=True))
-        elif len(ventas.columns) > 26:
-            ventas["CUENTA_STR"] = normalizar_cuenta(ventas.iloc[:, 26])
+        if len(ventas.columns) > 26:
+            ventas["CUENTA_STR"] = normalizar_cuenta(ventas.iloc[:, 26].fillna("").astype(str).str.replace(r"\.0$", "", regex=True))
         else:
             ventas["CUENTA_STR"] = ""
-
         ventas = ventas[ventas["CUENTA_STR"] != ""].drop_duplicates(subset=["CUENTA_STR"])
         cuentas_conectadas = set(ventas["CUENTA_STR"]) - {""}
 
