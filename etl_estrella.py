@@ -70,8 +70,7 @@ def cargar_esquema_estrella():
         ventas = df_ventas.copy()
         ventas.columns = [str(c).strip().upper() for c in ventas.columns]
         if "SERVICIO" in ventas.columns:
-            _srv = ventas["SERVICIO"].fillna("").astype(str).str.upper()
-            ventas = ventas[(_srv == "") | (_srv.str.contains("HOGAR|FTTH|INTERNET|TV", na=False))]
+            ventas = ventas[ventas["SERVICIO"].astype(str).str.upper().str.contains("HOGAR", na=False)]
         
         col_cta_v = next((c for c in ventas.columns if "CUENTA" in c), None)
         if col_cta_v:
