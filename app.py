@@ -569,9 +569,13 @@ if mod == "Semáforo de Posiciones":
         with subtab3:
             archivos_hist = [f for f in os.listdir(CARPETA_DATOS) if "HISTORICO" in f.upper() and "NOVIEMBRE" not in f.upper() and f.endswith((".xlsx", ".xls"))] if os.path.exists(CARPETA_DATOS) else []
             if archivos_hist:
-                df_h_mes = pd.read_excel(os.path.join(CARPETA_DATOS, archivos_hist[0]))
+                xl_h = pd.ExcelFile(os.path.join(CARPETA_DATOS, archivos_hist[0]))
+                hoja_h = next((s for s in xl_h.sheet_names if "HIST" in s.upper()), xl_h.sheet_names[0])
+                df_h_mes = xl_h.parse(hoja_h)
+                if not any("GESTOR" in str(c).upper() or "NOMBRE" in str(c).upper() for c in df_h_mes.columns):
+                    df_h_mes = xl_h.parse(hoja_h, header=1)
                 df_h_mes.columns = [str(c).strip() for c in df_h_mes.columns]
-                col_nom_h = [c for c in df_h_mes.columns if "GESTOR" in c.upper() or "NOMBRE" in c.upper()][0]
+                col_nom_h = next((c for c in df_h_mes.columns if "GESTOR" in c.upper() or "NOMBRE" in c.upper()), df_h_mes.columns[1])
                 df_h_mes[col_nom_h] = df_h_mes[col_nom_h].astype(str).str.strip().str.upper()
                 gestores_visibles = set(dim_filtrada["EDV_LIMPIO"].astype(str).str.strip().str.upper())
                 df_h_filt = df_h_mes[df_h_mes[col_nom_h].isin(gestores_visibles)].copy()
