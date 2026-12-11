@@ -39,7 +39,7 @@ def cargar_esquema_estrella():
                 df_maestro = df_temp
             elif "MORA" in archivo.upper() and df_mora is None:
                 df_mora = df_temp
-            elif ("CONECTAD" in archivo.upper() or "NOVIEMBRE" in archivo.upper() or any("FECHA INSTALACI" in c or "FECHA_INSTALACI" in c for c in cols)) and "PENDIENTE" not in archivo.upper()
+            elif ("CONECTAD" in archivo.upper() or "NOVIEMBRE" in archivo.upper()) and "PENDIENTE" not in archivo.upper():
                 df_temp.columns = cols
                 df_temp = df_temp.loc[:, ~df_temp.columns.duplicated()].copy()
                 lista_ventas.append(df_temp)
