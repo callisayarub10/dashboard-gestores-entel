@@ -42,7 +42,13 @@ def cargar_esquema_estrella():
             elif ("CONECTAD" in archivo.upper() or "NOVIEMBRE" in archivo.upper()) and "PENDIENTE" not in archivo.upper():
                 df_temp.columns = cols
                 df_temp = df_temp.loc[:, ~df_temp.columns.duplicated()].copy()
+                if len(df_temp.columns) > 26:
+                    df_temp["CUENTA_STR"] = normalizar_cuenta(df_temp.iloc[:, 26].fillna("").astype(str).str.replace(r"\.0$", "", regex=True))
+                else:
+                    col_cta = next((c for c in df_temp.columns if "CUENTA" in c), None)
+                    df_temp["CUENTA_STR"] = normalizar_cuenta(df_temp[col_cta]) if col_cta else ""
                 lista_ventas.append(df_temp)
+
             elif any(k in cols for k in ["SOLICITUD", "ESTADO_SOLICITUD", "ULTIMA_TAREA"]):
                 df_temp.columns = cols
                 lista_pendientes.append(df_temp)
@@ -72,10 +78,9 @@ def cargar_esquema_estrella():
         if "SERVICIO" in ventas.columns:
             ventas = ventas[ventas["SERVICIO"].astype(str).str.upper().str.contains("HOGAR", na=False)]
         
-        if len(ventas.columns) > 26:
-            ventas["CUENTA_STR"] = normalizar_cuenta(ventas.iloc[:, 26].fillna("").astype(str).str.replace(r"\.0$", "", regex=True))
-        else:
+        if "CUENTA_STR" not in ventas.columns:
             ventas["CUENTA_STR"] = ""
+
         ventas = ventas[ventas["CUENTA_STR"] != ""].drop_duplicates(subset=["CUENTA_STR"])
         cuentas_conectadas = set(ventas["CUENTA_STR"]) - {""}
 
