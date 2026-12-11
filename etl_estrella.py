@@ -41,6 +41,7 @@ def cargar_esquema_estrella():
                 df_mora = df_temp
             elif any("FECHA INSTALACI" in c or "FECHA_INSTALACI" in c for c in cols):
                 df_temp.columns = cols
+                df_temp = df_temp.loc[:, ~df_temp.columns.duplicated()].copy()
                 lista_ventas.append(df_temp)
             elif any(k in cols for k in ["SOLICITUD", "ESTADO_SOLICITUD", "ULTIMA_TAREA"]):
                 df_temp.columns = cols
