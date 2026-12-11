@@ -35,11 +35,11 @@ def cargar_esquema_estrella():
                 continue
             cols = [str(c).strip().upper() for c in df_temp.columns]
 
-            if "EDV" in cols and "PROFESIONAL" in cols and df_maestro is None:
+            if "OBJETIVO" in archivo.upper() and df_maestro is None:
                 df_maestro = df_temp
-            elif any("FACT_0" in c or "CTA_CUENTA" in c for c in cols) and df_mora is None:
+            elif "MORA" in archivo.upper() and df_mora is None:
                 df_mora = df_temp
-            elif any(k in c for c in cols for k in ["FECHA INSTALACI", "FECHA_INSTALACI", "CONEXI", "ACTIVACI"]) and "ULTIMA_TAREA" not in cols and "ÚLTIMA TAREA" not in cols:
+            elif ("CONECTAD" in archivo.upper() or "NOVIEMBRE" in archivo.upper() or any("FECHA INSTALACI" in c or "FECHA_INSTALACI" in c for c in cols)) and "PENDIENTE" not in archivo.upper()
                 df_temp.columns = cols
                 df_temp = df_temp.loc[:, ~df_temp.columns.duplicated()].copy()
                 lista_ventas.append(df_temp)
