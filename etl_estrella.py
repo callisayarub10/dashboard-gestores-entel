@@ -47,8 +47,8 @@ def cargar_esquema_estrella():
                 df_temp.columns = cols
                 lista_pendientes.append(df_temp)
     df_pendientes = pd.concat(lista_pendientes, ignore_index=True) if lista_pendientes else None
-
-    df_ventas = pd.concat(lista_ventas, ignore_index=True) if lista_ventas else None
+    
+    df_ventas = pd.concat(lista_ventas, ignore_index=True, sort=False) if lista_ventas else None
 
     if df_maestro is None:
         dim_vacia = pd.DataFrame(columns=["PROFESIONAL", "EDV", "OBJETIVO", "EDV_LIMPIO"])
