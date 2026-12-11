@@ -20,7 +20,7 @@ def cargar_esquema_estrella():
     archivos = [f for f in os.listdir(CARPETA_DATOS) if f.endswith(('.xlsx', '.xls'))]
     
     df_maestro = None
-    df_ventas = None
+    lista_ventas = []
     lista_pendientes = []
     df_mora = None
 
@@ -39,13 +39,14 @@ def cargar_esquema_estrella():
                 df_maestro = df_temp
             elif any("FACT_0" in c or "CTA_CUENTA" in c for c in cols) and df_mora is None:
                 df_mora = df_temp
-            elif any("FECHA INSTALACI" in c or "FECHA_INSTALACI" in c for c in cols) and df_ventas is None:
-                df_ventas = df_temp
+            elif any("FECHA INSTALACI" in c or "FECHA_INSTALACI" in c for c in cols):
+                df_temp.columns = cols
+                lista_ventas.append(df_temp)
             elif any(k in cols for k in ["SOLICITUD", "ESTADO_SOLICITUD", "ULTIMA_TAREA"]):
                 df_temp.columns = cols
                 lista_pendientes.append(df_temp)
 
-    df_pendientes = pd.concat(lista_pendientes, ignore_index=True) if lista_pendientes else None
+    df_ventas = pd.concat(lista_ventas, ignore_index=True) if lista_ventas else None
 
     if df_maestro is None:
         dim_vacia = pd.DataFrame(columns=["PROFESIONAL", "EDV", "OBJETIVO", "EDV_LIMPIO"])
