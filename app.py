@@ -494,6 +494,10 @@ def render_tabla_corporativa(df, nombre_excel, reglas_pildora=None, cols_negrita
     filas_html.append("</tbody></table></div>")
     st.markdown("".join(filas_html), unsafe_allow_html=True)
 mod = st.session_state.modulo_activo
+col_f_mes = next((c for c in v_filt.columns if "INSTALACI" in str(c).upper()), next((c for c in v_filt.columns if "FECHA" in str(c).upper()), None))
+if col_f_mes and not v_filt.empty:
+    _dt_mes = pd.to_datetime(v_filt[col_f_mes], format="mixed", dayfirst=True, errors="coerce")
+    v_filt = v_filt[_dt_mes.dt.to_period("M") == (pd.Timestamp.utcnow() - pd.Timedelta(hours=4)).to_period("M")].copy()
 
 if mod == "Semáforo de Posiciones":
 
