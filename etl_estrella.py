@@ -25,7 +25,7 @@ def cargar_esquema_estrella():
     df_mora = None
 
     for archivo in archivos:
-        if "HISTORICO" in archivo.upper():
+        if "HISTORICO" in archivo.upper() and "NOVIEMBRE" not in archivo.upper():
             continue
         ruta = os.path.join(CARPETA_DATOS, archivo)
         excel_obj = pd.ExcelFile(ruta)
@@ -45,6 +45,7 @@ def cargar_esquema_estrella():
             elif any(k in cols for k in ["SOLICITUD", "ESTADO_SOLICITUD", "ULTIMA_TAREA"]):
                 df_temp.columns = cols
                 lista_pendientes.append(df_temp)
+    df_pendientes = pd.concat(lista_pendientes, ignore_index=True) if lista_pendientes else None
 
     df_ventas = pd.concat(lista_ventas, ignore_index=True) if lista_ventas else None
 
