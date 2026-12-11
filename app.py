@@ -857,17 +857,21 @@ elif mod == "Historico MTD":
                 meses_nombre = {1: "Ene", 2: "Feb", 3: "Mar", 4: "Abr", 5: "May", 6: "Jun", 7: "Jul", 8: "Ago", 9: "Sep", 10: "Oct", 11: "Nov", 12: "Dic"}
                 col_gest = "GESTOR" if "GESTOR" in hist_f.columns else "EDV_LIMPIO"
                 if not validos.empty:
+                    mes_actual_bo = (pd.Timestamp.utcnow() - pd.Timedelta(hours=4)).to_period("M")
                     validos["PERIODO_M"] = validos["DT"].dt.to_period("M")
-                    periodos_ord = sorted(validos["PERIODO_M"].unique(), reverse=True)
-                    nombres_tabs = [f"Ventas {meses_nombre[p.month]} {p.year}" for p in periodos_ord]
-                    subtabs = st.tabs(nombres_tabs)
-                    for idx, per in enumerate(periodos_ord):
-                        with subtabs[idx]:
-                            df_mes_h = validos[validos["PERIODO_M"] == per].copy()
-                            tabla_m = df_mes_h[["FECHA_TXT", "CUENTA", "CLIENTE", "PLAN", "LOCALIDAD", col_gest, "PROFESIONAL"]].copy()
-                            tabla_m.columns = ["FECHA INSTALACIÓN", "CUENTA", "CLIENTE", "PLAN", "LOCALIDAD", "GESTOR", "PROFESIONAL"]
-                            nombre_xlsx = f"Ventas_{meses_nombre[per.month]}_{per.year}.xlsx"
-                            render_tabla_corporativa(tabla_m, nombre_xlsx, cols_negrita=["CUENTA", "GESTOR"])
+                    periodos_ord = sorted([p for p in validos["PERIODO_M"].unique() if p < mes_actual_bo], reverse=True)
+                    if periodos_ord:
+                        nombres_tabs = [f"Ventas {meses_nombre[p.month]} {p.year}" for p in periodos_ord]
+                        subtabs = st.tabs(nombres_tabs)
+                        for idx, per in enumerate(periodos_ord):
+                            with subtabs[idx]:
+                                df_mes_h = validos[validos["PERIODO_M"] == per].copy()
+                                tabla_m = df_mes_h[["FECHA_TXT", "CUENTA", "CLIENTE", "PLAN", "LOCALIDAD", col_gest, "PROFESIONAL"]].copy()
+                                tabla_m.columns = ["FECHA INSTALACIÓN", "CUENTA", "CLIENTE", "PLAN", "LOCALIDAD", "GESTOR", "PROFESIONAL"]
+                                nombre_xlsx = f"Ventas_{meses_nombre[per.month]}_{per.year}.xlsx"
+                                render_tabla_corporativa(tabla_m, nombre_xlsx, cols_negrita=["CUENTA", "GESTOR"])
+                    else:
+                        st.info("Aún no hay meses cerrados cargados en el histórico.")
                 else:
                     st.info("No hay ventas con fecha válida para mostrar por mes.")
 
