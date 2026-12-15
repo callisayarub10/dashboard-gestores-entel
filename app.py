@@ -138,6 +138,16 @@ st.markdown("""
         background-color: #162032 !important;
     }
 
+    /* Borde superior de color diferenciado para cada KPI (estilo Aether Re) */
+    [data-testid="column"]:nth-of-type(1) .kpi-card { border-top: 3px solid #38BDF8 !important; }
+    [data-testid="column"]:nth-of-type(2) .kpi-card { border-top: 3px solid #10B981 !important; }
+    [data-testid="column"]:nth-of-type(3) .kpi-card { border-top: 3px solid #F59E0B !important; }
+    [data-testid="column"]:nth-of-type(4) .kpi-card { border-top: 3px solid #F43F5E !important; }
+    [data-testid="column"]:nth-of-type(5) .kpi-card { border-top: 3px solid #A78BFA !important; }
+    [data-testid="column"]:nth-of-type(6) .kpi-card { border-top: 3px solid #2DD4BF !important; }
+    /* Texto claro dentro de cajas de búsqueda */
+    input::placeholder { color: #64748B !important; }
+
     
 </style>
 """, unsafe_allow_html=True)
@@ -623,9 +633,25 @@ if mod == "Semáforo de Posiciones":
             if datos_evol:
                 totales_mes = pd.DataFrame(datos_evol)
                 max_v = max(totales_mes["VENTAS"].max(), 1)
-                fig_evol = px.bar(totales_mes, x="MES", y="VENTAS", text="VENTAS", color="MES", color_discrete_sequence=["#93C5FD", "#A5B4FC", "#C4B5FD", "#7DD3FC", "#DDD6FE", "#BAE6FD"])
-                fig_evol.update_traces(textposition="outside", textfont=dict(size=13, color="#334155"), marker_line_color="#818CF8", marker_line_width=1, hovertemplate="<b>%{x}</b><br>Ventas Conectadas: %{y}<extra></extra>")
-                fig_evol.update_layout(height=250, showlegend=False, margin=dict(l=10, r=10, t=28, b=10), plot_bgcolor="white", xaxis_title="", yaxis_title="", xaxis_type="category", xaxis=dict(fixedrange=True), yaxis=dict(fixedrange=True, range=[0, max_v * 1.30]), dragmode=False)
+                fig_evol = px.bar(
+                    totales_mes, x="MES", y="VENTAS", text="VENTAS", color="MES",
+                    color_discrete_sequence=["#334155", "#334155", "#334155", "#334155", "#818CF8", "#38BDF8"]
+                )
+                fig_evol.update_traces(
+                    textposition="outside",
+                    textfont=dict(size=13, color="#F8FAFC", weight="bold"),
+                    marker_line_width=0,
+                    hovertemplate="<b>%{x}</b><br>Ventas Conectadas: %{y}<extra></extra>"
+                )
+                fig_evol.update_layout(
+                    height=240, showlegend=False, margin=dict(l=10, r=10, t=28, b=10),
+                    plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
+                    font=dict(color="#CBD5E1"),
+                    xaxis_title="", yaxis_title="", xaxis_type="category",
+                    xaxis=dict(fixedrange=True, tickfont=dict(color="#94A3B8")),
+                    yaxis=dict(fixedrange=True, gridcolor="#1E293B", tickfont=dict(color="#64748B"), range=[0, max_v * 1.32]),
+                    dragmode=False
+                )
                 st.plotly_chart(fig_evol, use_container_width=True, config={"displayModeBar": False})
 
     g1, g2 = st.columns([1.4, 1])
@@ -642,24 +668,25 @@ if mod == "Semáforo de Posiciones":
                 res_dia["FECHA_LBL"] = pd.to_datetime(res_dia["FECHA_ORD"]).dt.strftime("%d/%m")
                 max_vd = max(res_dia["VENTAS"].max(), 1)
 
-                paleta_lila = ["#C499CA", "#B794F4", "#D8B4FE", "#A78BFA", "#E9D5FF"]
+                paleta_neon = ["#A78BFA", "#C084FC", "#818CF8", "#E879F9", "#38BDF8"]
                 fig_bar_dia = px.bar(
                     res_dia, x="FECHA_LBL", y="VENTAS", text="VENTAS",
-                    color="FECHA_LBL", color_discrete_sequence=paleta_lila
+                    color="FECHA_LBL", color_discrete_sequence=paleta_neon
                 )
                 fig_bar_dia.update_traces(
                     textposition="outside",
-                    textfont=dict(size=12, color="#3B1C78", weight="bold"),
-                    marker_line_color="#9333EA",
-                    marker_line_width=0.8,
+                    textfont=dict(size=12, color="#F8FAFC", weight="bold"),
+                    marker_line_width=0,
                     hovertemplate="<b>Fecha: %{x}</b><br>Conectadas: %{y}<extra></extra>"
                 )
                 fig_bar_dia.update_layout(
-                    height=280, showlegend=False,
-                    margin=dict(l=8, r=8, t=28, b=15), plot_bgcolor="white",
+                    height=270, showlegend=False,
+                    margin=dict(l=8, r=8, t=28, b=15),
+                    plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
+                    font=dict(color="#CBD5E1"),
                     xaxis_title="", yaxis_title="", xaxis_type="category",
-                    xaxis=dict(fixedrange=True, tickangle=-45, tickfont=dict(size=10, color="#334155")),
-                    yaxis=dict(fixedrange=True, gridcolor="#F3F0FF", range=[0, max_vd * 1.28], title=""),
+                    xaxis=dict(fixedrange=True, tickangle=-45, tickfont=dict(size=10, color="#94A3B8")),
+                    yaxis=dict(fixedrange=True, gridcolor="#1E293B", tickfont=dict(color="#64748B"), range=[0, max_vd * 1.30], title=""),
                     dragmode=False
                 )
                 st.plotly_chart(fig_bar_dia, use_container_width=True, config={"displayModeBar": False})
