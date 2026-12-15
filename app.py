@@ -321,9 +321,9 @@ with st.sidebar:
             ("🚦 Semáforo de Posiciones", "Semáforo de Posiciones"),
             ("📈 Ventas Conectadas FTTH", "Ventas Conectadas"),
             ("⏳ Pendientes y Seguimiento", "Pendientes y Seguimiento"),
+            ("📝 Ingresos Diarios", "Ingresos Diarios"),
             ("💳 Mora Preventiva", "Cartera y Mora"),
-            ("📅 Ventas Meses Anteriores", "Historico MTD"),
-            ("📝 Ingresos Diarios", "Ingresos Diarios")
+            ("📅 Ventas Meses Anteriores", "Historico MTD")
         ]:
             if not busq_menu or busq_menu.lower() in etiq.lower():
                 if st.button(etiq, key=f"btn_{clv}", use_container_width=True):
