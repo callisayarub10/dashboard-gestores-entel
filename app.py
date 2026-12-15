@@ -1145,13 +1145,67 @@ elif mod == "Comisiones":
         real_sim, real_dob, real_tri = 0, 0, 0
 
     res_real = calcular_comisiones(real_sim, real_dob, real_tri)
+    ti_s, ti_d, ti_t, tg_s, tg_d, tg_t = res_real["tarifas"]
 
     st.markdown("#### 📊 Tu Proyección Actual (Basado en Ventas Conectadas del Mes)")
     ck1, ck2, ck3, ck4 = st.columns(4)
     ck1.markdown(f'<div class="kpi-card"><div class="kpi-title">✅ VENTAS CONECTADAS</div><div class="kpi-value">{res_real["tot"]}</div><div class="kpi-sub">Simple: <b>{real_sim}</b> | Doble: <b>{real_dob}</b> | Triple: <b>{real_tri}</b></div></div>', unsafe_allow_html=True)
-    ck2.markdown(f'<div class="kpi-card"><div class="kpi-title">⚡ FLUJO INMEDIATO (100%)</div><div class="kpi-value">Bs. {res_real["gen_total"]:,.0f}</div><div class="kpi-sub">Escala: <b>{res_real["rango_gen"]}</b></div></div>', unsafe_allow_html=True)
-    ck3.markdown(f'<div class="kpi-card"><div class="kpi-title">📅 POR FACTURACIÓN (TBM)</div><div class="kpi-value">Bs. {res_real["inst_total"]:,.0f}</div><div class="kpi-sub">1ra TBM: <b>Bs. {res_real["tbm1"]:,.0f}</b> | 2da TBM: <b>Bs. {res_real["tbm2"]:,.0f}</b></div></div>', unsafe_allow_html=True)
-    ck4.markdown(f'<div class="kpi-card" style="border-top-color:#16A34A;"><div class="kpi-title">🏆 GANANCIA TOTAL APUNTADA</div><div class="kpi-value" style="color:#16A34A;">Bs. {res_real["gran_total"]:,.0f}</div><div class="kpi-sub">Rango: <b>{res_real["rango_inst"]}</b></div></div>', unsafe_allow_html=True)
+    ck2.markdown(f'<div class="kpi-card"><div class="kpi-title">⚡ COMISIÓN POR VENTA GENERADA</div><div class="kpi-value">Bs. {res_real["gen_total"]:,.0f}</div><div class="kpi-sub">Pago único (100%): <b>{res_real["rango_gen"]}</b></div></div>', unsafe_allow_html=True)
+    ck3.markdown(f'<div class="kpi-card"><div class="kpi-title">📅 COMISIÓN POR VENTA INSTALADA</div><div class="kpi-value">Bs. {res_real["inst_total"]:,.0f}</div><div class="kpi-sub">1ra TBM: <b>Bs. {res_real["tbm1"]:,.0f}</b> | 2da TBM: <b>Bs. {res_real["tbm2"]:,.0f}</b></div></div>', unsafe_allow_html=True)
+    ck4.markdown(f'<div class="kpi-card" style="border-top-color:#16A34A;"><div class="kpi-title">🏆 GANANCIA TOTAL APUNTADA</div><div class="kpi-value" style="color:#16A34A;">Bs. {res_real["gran_total"]:,.0f}</div><div class="kpi-sub">Escala actual: <b>{res_real["rango_inst"]}</b></div></div>', unsafe_allow_html=True)
+
+    st.markdown("<br>", unsafe_allow_html=True)
+
+    # Resumen real desglosado por tipo de plan
+    st.markdown("#### 📋 Resumen Real de tus Ventas Conectadas por Tipo de Plan")
+    df_resumen_real = pd.DataFrame([
+        {
+            "TIPO DE PLAN": "Plan Simple",
+            "CANTIDAD VENTAS": real_sim,
+            "COM. VENTA GENERADA (c/u)": f"Bs. {tg_s}",
+            "SUBTOTAL GENERADA": f"Bs. {real_sim * tg_s:,.0f}",
+            "COM. VENTA INSTALADA (c/u)": f"Bs. {ti_s}",
+            "1RA TBM (50%)": f"Bs. {(real_sim * ti_s) / 2:,.0f}",
+            "2DA TBM (50%)": f"Bs. {(real_sim * ti_s) / 2:,.0f}",
+            "TOTAL COMISIÓN PLAN": f"Bs. {real_sim * (tg_s + ti_s):,.0f}"
+        },
+        {
+            "TIPO DE PLAN": "Plan Doble",
+            "CANTIDAD VENTAS": real_dob,
+            "COM. VENTA GENERADA (c/u)": f"Bs. {tg_d}",
+            "SUBTOTAL GENERADA": f"Bs. {real_dob * tg_d:,.0f}",
+            "COM. VENTA INSTALADA (c/u)": f"Bs. {ti_d}",
+            "1RA TBM (50%)": f"Bs. {(real_dob * ti_d) / 2:,.0f}",
+            "2DA TBM (50%)": f"Bs. {(real_dob * ti_d) / 2:,.0f}",
+            "TOTAL COMISIÓN PLAN": f"Bs. {real_dob * (tg_d + ti_d):,.0f}"
+        },
+        {
+            "TIPO DE PLAN": "Plan Triple / Triple +",
+            "CANTIDAD VENTAS": real_tri,
+            "COM. VENTA GENERADA (c/u)": f"Bs. {tg_t}",
+            "SUBTOTAL GENERADA": f"Bs. {real_tri * tg_t:,.0f}",
+            "COM. VENTA INSTALADA (c/u)": f"Bs. {ti_t}",
+            "1RA TBM (50%)": f"Bs. {(real_tri * ti_t) / 2:,.0f}",
+            "2DA TBM (50%)": f"Bs. {(real_tri * ti_t) / 2:,.0f}",
+            "TOTAL COMISIÓN PLAN": f"Bs. {real_tri * (tg_t + ti_t):,.0f}"
+        },
+        {
+            "TIPO DE PLAN": "TOTAL GENERAL",
+            "CANTIDAD VENTAS": res_real["tot"],
+            "COM. VENTA GENERADA (c/u)": "-",
+            "SUBTOTAL GENERADA": f"Bs. {res_real['gen_total']:,.0f}",
+            "COM. VENTA INSTALADA (c/u)": "-",
+            "1RA TBM (50%)": f"Bs. {res_real['tbm1']:,.0f}",
+            "2DA TBM (50%)": f"Bs. {res_real['tbm2']:,.0f}",
+            "TOTAL COMISIÓN PLAN": f"Bs. {res_real['gran_total']:,.0f}"
+        }
+    ])
+    render_tabla_corporativa(
+        df_resumen_real,
+        "Resumen_Comisiones_Plan.xlsx",
+        reglas_pildora={"CANTIDAD VENTAS": lambda v: "pill-blue" if int(v) > 0 else "pill-yellow"},
+        cols_negrita=["TIPO DE PLAN", "CANTIDAD VENTAS", "TOTAL COMISIÓN PLAN"]
+    )
 
     st.markdown("<br>", unsafe_allow_html=True)
 
@@ -1172,11 +1226,11 @@ elif mod == "Comisiones":
 
         sp1, sp2, sp3, sp4 = st.columns(4)
         sp1.metric("Total Ventas Proyectadas", f"{res_proy['tot']} altas", f"+{add_sim + add_dob + add_tri} nuevas")
-        sp2.metric("Flujo Inmediato Proyectado", f"Bs. {res_proy['gen_total']:,.0f}", f"+Bs. {res_proy['gen_total'] - res_real['gen_total']:,.0f}")
-        sp3.metric("Comisión Instalada (50%/50%)", f"Bs. {res_proy['inst_total']:,.0f}", f"+Bs. {res_proy['inst_total'] - res_real['inst_total']:,.0f}")
+        sp2.metric("Com. Venta Generada Proyectada", f"Bs. {res_proy['gen_total']:,.0f}", f"+Bs. {res_proy['gen_total'] - res_real['gen_total']:,.0f}")
+        sp3.metric("Com. Venta Instalada (50%/50%)", f"Bs. {res_proy['inst_total']:,.0f}", f"+Bs. {res_proy['inst_total'] - res_real['inst_total']:,.0f}")
         sp4.metric("💰 Ganancia Total Proyectada", f"Bs. {res_proy['gran_total']:,.0f}", f"+Bs. {extra_ganado:,.0f} extra")
 
-    # Ranking de comisiones por gestor (visible para Admin/Profesional o resumen individual)
+    # Ranking de comisiones por gestor (visible para Admin/Profesional)
     if st.session_state.rol in ["ADMIN", "PROFESIONAL"] and not v_filt.empty and col_pl_c:
         with st.expander("📋 Ver Proyección de Comisiones por Gestor (Equipo)", expanded=False):
             filas_com = []
@@ -1186,7 +1240,7 @@ elif mod == "Comisiones":
                 rc = calcular_comisiones(ns, nd, nt)
                 filas_com.append({
                     "GESTOR": edv, "SIMPLE": ns, "DOBLE": nd, "TRIPLE": nt, "TOTAL ALTAS": rc["tot"],
-                    "FLUJO INMEDIATO (Bs)": int(rc["gen_total"]),
+                    "COM. VENTA GENERADA (Bs)": int(rc["gen_total"]),
                     "1RA TBM (Bs)": int(rc["tbm1"]),
                     "2DA TBM (Bs)": int(rc["tbm2"]),
                     "TOTAL GANADO (Bs)": int(rc["gran_total"])
@@ -1209,14 +1263,3 @@ elif mod == "Comisiones":
     with t2:
         st.markdown("**2. Nueva Comisión por Venta Generada (100% Flujo Inmediato)**")
         df_t2 = pd.DataFrame({
-            "Rango de Ventas": ["De 5 a 9 altas", "De 10 a 16 altas", "De 17 en adelante"],
-            "Plan Simple": ["Bs. 33", "Bs. 37", "Bs. 40"],
-            "Plan Doble": ["Bs. 40", "Bs. 50", "Bs. 59"],
-            "Plan Triple / Triple +": ["Bs. 50", "Bs. 59", "Bs. 69"]
-        })
-        st.dataframe(df_t2, hide_index=True, use_container_width=True)
-
-    st.info("⚠️ **Calidad y Retención (Clawback al cierre del 7° mes):** 3 facturas pagadas = 0% descuento | 2 facturas pagadas = 50% Clawback sobre bono | 1 factura pagada o Baja/Downgrade = 100% Clawback.")
-
-
-
