@@ -1238,3 +1238,105 @@ elif mod == "Comisiones":
 
         sp1, sp2, sp3, sp4 = st.columns(4)
         sp1.metric("Total Ventas Proyectadas", f"{res_proy['tot']} altas", f"+{add_sim + add_dob + add_tri} nuevas")
+        sp2.metric("Com. Venta Generada Proyectada", f"Bs. {res_proy['gen_total']:,.0f}", f"+Bs. {res_proy['gen_total'] - res_real['gen_total']:,.0f}")
+        sp3.metric("Com. Venta Instalada (50%/50%)", f"Bs. {res_proy['inst_total']:,.0f}", f"+Bs. {res_proy['inst_total'] - res_real['inst_total']:,.0f}")
+        sp4.metric("💰 Ganancia Total Proyectada", f"Bs. {res_proy['gran_total']:,.0f}", f"+Bs. {extra_ganado:,.0f} extra")
+
+    if st.session_state.rol in ["ADMIN", "PROFESIONAL"] and not v_filt.empty and col_pl_c:
+        with st.expander("📋 Ver Proyección de Comisiones por Gestor (Equipo)", expanded=False):
+            filas_com = []
+            for edv, grp in v_filt.groupby("EDV_LIMPIO"):
+                t_g = grp[col_pl_c].apply(clasificar_plan)
+                ns, nd, nt = int((t_g == "SIMPLE").sum()), int((t_g == "DOBLE").sum()), int((t_g == "TRIPLE").sum())
+                rc = calcular_comisiones(ns, nd, nt)
+                filas_com.append({
+                    "GESTOR": edv, "SIMPLE": ns, "DOBLE": nd, "TRIPLE": nt, "TOTAL ALTAS": rc["tot"],
+                    "COM. VENTA GENERADA (Bs)": int(rc["gen_total"]),
+                    "1RA TBM (Bs)": int(rc["tbm1"]), "2DA TBM (Bs)": int(rc["tbm2"]),
+                    "TOTAL GANADO (Bs)": int(rc["gran_total"])
+                })
+            df_com_eq = pd.DataFrame(filas_com).sort_values("TOTAL GANADO (Bs)", ascending=False).reset_index(drop=True)
+            render_tabla_corporativa(df_com_eq, "Proyeccion_Comisiones_Equipo.xlsx", cols_negrita=["GESTOR", "TOTAL ALTAS", "TOTAL GANADO (Bs)"])
+
+    st.markdown("<br>", unsafe_allow_html=True)
+    st.markdown("#### 📑 Escalas Oficiales del Modelo de Comisiones")
+    t1, t2 = st.columns(2)
+    with t1:
+        st.markdown("""
+        <div style="border-radius:10px; overflow:hidden; border:1px solid #DDD6FE; box-shadow:0 2px 6px rgba(0,0,0,0.04);">
+            <div style="background:#5B21B6; color:white; padding:10px 14px; font-weight:700; font-size:13px;">
+                1. COMISIÓN POR VENTA INSTALADA (50% 1ra TBM / 50% 2da TBM)
+            </div>
+            <table style="width:100%; border-collapse:collapse; font-size:13px; text-align:center; background:white;">
+                <tr style="background:#F3E8FF; color:#4C1D95; font-weight:700;">
+                    <td style="padding:8px; border-bottom:1px solid #E9D5FF;">Rango Altas</td>
+                    <td style="padding:8px; border-bottom:1px solid #E9D5FF;">Simple</td>
+                    <td style="padding:8px; border-bottom:1px solid #E9D5FF;">Doble</td>
+                    <td style="padding:8px; border-bottom:1px solid #E9D5FF;">Triple / +</td>
+                </tr>
+                <tr>
+                    <td style="padding:8px; border-bottom:1px solid #F1F5F9; font-weight:600;">De 1 a 9</td>
+                    <td style="padding:8px; border-bottom:1px solid #F1F5F9;">Bs. 170</td>
+                    <td style="padding:8px; border-bottom:1px solid #F1F5F9;">Bs. 210</td>
+                    <td style="padding:8px; border-bottom:1px solid #F1F5F9;">Bs. 260</td>
+                </tr>
+                <tr style="background:#FAFAFA;">
+                    <td style="padding:8px; border-bottom:1px solid #F1F5F9; font-weight:600;">De 10 a 16</td>
+                    <td style="padding:8px; border-bottom:1px solid #F1F5F9;">Bs. 190</td>
+                    <td style="padding:8px; border-bottom:1px solid #F1F5F9;">Bs. 260</td>
+                    <td style="padding:8px; border-bottom:1px solid #F1F5F9;">Bs. 310</td>
+                </tr>
+                <tr>
+                    <td style="padding:8px; font-weight:600;">De 17 a más</td>
+                    <td style="padding:8px; font-weight:700; color:#5B21B6;">Bs. 210</td>
+                    <td style="padding:8px; font-weight:700; color:#5B21B6;">Bs. 310</td>
+                    <td style="padding:8px; font-weight:700; color:#5B21B6;">Bs. 360</td>
+                </tr>
+            </table>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with t2:
+        st.markdown("""
+        <div style="border-radius:10px; overflow:hidden; border:1px solid #FED7AA; box-shadow:0 2px 6px rgba(0,0,0,0.04);">
+            <div style="background:#EA580C; color:white; padding:10px 14px; font-weight:700; font-size:13px;">
+                2. COMISIÓN POR VENTA GENERADA (100% Flujo Inmediato)
+            </div>
+            <table style="width:100%; border-collapse:collapse; font-size:13px; text-align:center; background:white;">
+                <tr style="background:#FFEDD5; color:#9A3412; font-weight:700;">
+                    <td style="padding:8px; border-bottom:1px solid #FED7AA;">Rango Altas</td>
+                    <td style="padding:8px; border-bottom:1px solid #FED7AA;">Simple</td>
+                    <td style="padding:8px; border-bottom:1px solid #FED7AA;">Doble</td>
+                    <td style="padding:8px; border-bottom:1px solid #FED7AA;">Triple / +</td>
+                </tr>
+                <tr>
+                    <td style="padding:8px; border-bottom:1px solid #F1F5F9; font-weight:600;">De 5 a 9</td>
+                    <td style="padding:8px; border-bottom:1px solid #F1F5F9;">Bs. 33</td>
+                    <td style="padding:8px; border-bottom:1px solid #F1F5F9;">Bs. 40</td>
+                    <td style="padding:8px; border-bottom:1px solid #F1F5F9;">Bs. 50</td>
+                </tr>
+                <tr style="background:#FAFAFA;">
+                    <td style="padding:8px; border-bottom:1px solid #F1F5F9; font-weight:600;">De 10 a 16</td>
+                    <td style="padding:8px; border-bottom:1px solid #F1F5F9;">Bs. 37</td>
+                    <td style="padding:8px; border-bottom:1px solid #F1F5F9;">Bs. 50</td>
+                    <td style="padding:8px; border-bottom:1px solid #F1F5F9;">Bs. 59</td>
+                </tr>
+                <tr>
+                    <td style="padding:8px; font-weight:600;">De 17 a más</td>
+                    <td style="padding:8px; font-weight:700; color:#EA580C;">Bs. 40</td>
+                    <td style="padding:8px; font-weight:700; color:#EA580C;">Bs. 59</td>
+                    <td style="padding:8px; font-weight:700; color:#EA580C;">Bs. 69</td>
+                </tr>
+            </table>
+        </div>
+        """, unsafe_allow_html=True)
+
+    st.markdown("<br>", unsafe_allow_html=True)
+    st.markdown("""
+    <div style="background:#FFFBEB; border:1px solid #FDE68A; border-left:5px solid #D97706; border-radius:10px; padding:14px 18px; color:#78350F; font-size:13px;">
+        <div style="font-weight:800; margin-bottom:6px; font-size:14px;">⚠️ DETALLE DE CALIDAD Y RETENCIÓN (CLAWBACK - CIERRE 7° MES)</div>
+        <div>• <b>3 facturas pagadas en 7 meses:</b> Libre de Clawback (0% descuento).</div>
+        <div>• <b>2 facturas pagadas en 7 meses:</b> 50% de Clawback aplicable sobre el bono.</div>
+        <div>• <b>1 factura pagada o Baja / Downgrade en 7 meses:</b> 100% de Clawback de la comisión.</div>
+    </div>
+    """, unsafe_allow_html=True)
