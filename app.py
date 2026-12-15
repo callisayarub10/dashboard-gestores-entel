@@ -1263,3 +1263,11 @@ elif mod == "Comisiones":
     with t2:
         st.markdown("**2. Nueva Comisión por Venta Generada (100% Flujo Inmediato)**")
         df_t2 = pd.DataFrame({
+            "Rango de Ventas": ["De 5 a 9 altas", "De 10 a 16 altas", "De 17 en adelante"],
+            "Plan Simple": ["Bs. 33", "Bs. 37", "Bs. 40"],
+            "Plan Doble": ["Bs. 40", "Bs. 50", "Bs. 59"],
+            "Plan Triple / Triple +": ["Bs. 50", "Bs. 59", "Bs. 69"]
+        })
+        st.dataframe(df_t2, hide_index=True, use_container_width=True)
+
+    st.info("⚠️ **Calidad y Retención (Clawback al cierre del 7° mes):** 3 facturas pagadas = 0% descuento | 2 facturas pagadas = 50% Clawback sobre bono | 1 factura pagada o Baja/Downgrade = 100% Clawback.")
