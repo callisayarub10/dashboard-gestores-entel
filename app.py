@@ -322,7 +322,7 @@ with st.sidebar:
             ("📈 Ventas Conectadas FTTH", "Ventas Conectadas"),
             ("⏳ Pendientes y Seguimiento", "Pendientes y Seguimiento"),
             ("💳 Mora Preventiva", "Cartera y Mora"),
-            ("📅 Ventas Meses Ateriores", "Historico MTD"),
+            ("📅 Ventas Meses Anteriores", "Historico MTD"),
             ("📝 Ingresos Diarios", "Ingresos Diarios")
         ]:
             if not busq_menu or busq_menu.lower() in etiq.lower():
