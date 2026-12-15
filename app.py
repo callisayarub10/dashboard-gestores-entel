@@ -67,6 +67,78 @@ st.markdown("""
     .kpi-sub { font-size: 11px; color: #475569; border-top: 1px solid #F1F5F9; padding-top: 6px; margin-top: 4px; }
     .kpi-green { color: #16A34A; font-weight: 700; }
     .kpi-red { color: #DC2626; font-weight: 700; }
+
+    /* === TEMA EJECUTIVO DARK SLATE (ESTILO AETHER RE) === */
+    .stApp, [data-testid="stAppViewContainer"] {
+        background-color: #0B111E !important;
+        color: #E2E8F0 !important;
+    }
+    [data-testid="stHeader"] {
+        background-color: rgba(11, 17, 30, 0.92) !important;
+    }
+    [data-testid="stSidebar"] {
+        background-color: #0E1626 !important;
+        border-right: 1px solid #1E293B !important;
+    }
+    /* Textos y títulos */
+    h1, h2, h3, h4, h5, h6, p, span, label, .stMarkdown {
+        color: #F1F5F9 !important;
+    }
+    /* Contenedores y tarjetas KPI oscuras con borde fino */
+    .kpi-card, [data-testid="stVerticalBlockBorderWrapper"] {
+        background: #111927 !important;
+        border: 1px solid #1E293B !important;
+        border-radius: 8px !important;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4) !important;
+    }
+    .kpi-title {
+        color: #94A3B8 !important;
+        font-size: 11px !important;
+        letter-spacing: 0.8px !important;
+    }
+    .kpi-value {
+        color: #FFFFFF !important;
+    }
+    .kpi-sub {
+        color: #64748B !important;
+    }
+    /* Métricas del simulador con acento esmeralda */
+    [data-testid="stMetricValue"] {
+        color: #10B981 !important;
+        font-weight: 800 !important;
+    }
+    [data-testid="stMetricLabel"] {
+        color: #94A3B8 !important;
+    }
+    /* Filtros, desplegables y cajas numéricas */
+    [data-baseweb="select"] > div, [data-baseweb="input"] > div, input {
+        background-color: #111927 !important;
+        color: #F8FAFC !important;
+        border: 1px solid #283548 !important;
+    }
+    /* Tablas corporativas oscuras */
+    table {
+        background-color: #111927 !important;
+        color: #E2E8F0 !important;
+        border: 1px solid #1E293B !important;
+    }
+    th {
+        background-color: #172234 !important;
+        color: #94A3B8 !important;
+        text-transform: uppercase;
+        font-size: 11px !important;
+        letter-spacing: 0.6px;
+        border-bottom: 1px solid #283548 !important;
+    }
+    td {
+        border-bottom: 1px solid #1E293B !important;
+        color: #F1F5F9 !important;
+    }
+    tr:hover td {
+        background-color: #162032 !important;
+    }
+
+    
 </style>
 """, unsafe_allow_html=True)
 
