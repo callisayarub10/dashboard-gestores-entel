@@ -319,8 +319,8 @@ with st.sidebar:
     with st.expander("📊 DASHBOARDS | Hogar", expanded=True):
         for etiq, clv in [
             ("🚦 Semáforo de Posiciones", "Semáforo de Posiciones"),
-            ("📈 Ventas Conectadas FTTH", "Ventas Conectadas"),
-            ("⏳ Pendientes y Seguimiento", "Pendientes y Seguimiento"),
+            ("📈 Ventas Conectadas", "Ventas Conectadas"),
+            ("⏳ Pendientes de Instalación", "Pendientes y Seguimiento"),
             ("📝 Ingresos Diarios", "Ingresos Diarios"),
             ("💳 Mora Preventiva", "Cartera y Mora"),
             ("📅 Ventas Meses Anteriores", "Historico MTD")
