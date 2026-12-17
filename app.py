@@ -19,6 +19,7 @@ st.markdown("""
     section[data-testid="stSidebar"] { background: linear-gradient(180deg, #3B1C78 0%, #240E52 100%); }
     section[data-testid="stSidebar"] * { color: #FFFFFF !important; }
     section[data-testid="stSidebar"] input { color: #1E293B !important; background-color: #FFFFFF !important; }
+    section[data-testid="stSidebar"] [data-testid="stAlert"] * { color: #1E293B !important; }
     section[data-testid="stSidebar"] [data-testid="stFileUploader"] section {
         background-color: #FFFFFF !important;
         border-radius: 8px !important;
