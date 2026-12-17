@@ -16,7 +16,18 @@ st.markdown("""
     section[data-testid="stSidebar"] { background: linear-gradient(180deg, #3B1C78 0%, #240E52 100%); }
     section[data-testid="stSidebar"] * { color: #FFFFFF !important; }
     section[data-testid="stSidebar"] input { color: #1E293B !important; background-color: #FFFFFF !important; }
-    section[data-testid="stFileUploader"] section, section[data-testid="stFileUploader"] section * { color: #1E293B !important; }
+    section[data-testid="stSidebar"] [data-testid="stFileUploader"] section {
+        background-color: #FFFFFF !important;
+        border-radius: 8px !important;
+    }
+    section[data-testid="stSidebar"] [data-testid="stFileUploader"] section * {
+        color: #1E293B !important;
+    }
+    section[data-testid="stSidebar"] [data-testid="stFileUploader"] button {
+        background-color: #3B1C78 !important;
+        color: #FFFFFF !important;
+        border: none !important;
+    }
     section[data-testid="stSidebar"] .stButton>button {
         background-color: rgba(255, 255, 255, 0.1) !important;
         color: #FFFFFF !important; border: 1px solid rgba(255,255,255,0.2) !important;
@@ -336,6 +347,7 @@ with st.sidebar:
         with st.expander("🔄 Actualizar Bases Excel"):
             archivos_subidos = st.file_uploader("Subir Excel del día", type=["xlsx", "xls"], accept_multiple_files=True)
             if archivos_subidos and st.button("Guardar y Refrescar", use_container_width=True):
+                os.makedirs(CARPETA_DATOS, exist_ok=True)
                 for arch in archivos_subidos:
                     with open(os.path.join(CARPETA_DATOS, arch.name), "wb") as f:
                         f.write(arch.getbuffer())
