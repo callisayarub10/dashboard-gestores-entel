@@ -1,6 +1,9 @@
 import os
 import io
 import re
+import math
+import calendar
+from datetime import date, datetime, timedelta
 import streamlit as st
 import pandas as pd
 import plotly.express as px
@@ -341,7 +344,25 @@ with st.sidebar:
                 if st.button(etiq, key=f"btn_{clv}", use_container_width=True):
                     st.session_state.modulo_activo = clv
 
-    dias_restantes = st.number_input("Días hábiles restantes:", min_value=1, max_value=31, value=10)
+    hoy = (datetime.utcnow() - timedelta(hours=4)).date()
+    ultimo_dia = calendar.monthrange(hoy.year, hoy.month)[1]
+    fin_mes = date(hoy.year, hoy.month, ultimo_dia)
+
+    # Feriados nacionales Bolivia + 16 de julio (La Paz) + móviles 2026
+    feriados_bo = {
+        (1, 1), (1, 22), (5, 1), (6, 21), (7, 16), (8, 6), (11, 2), (12, 25),
+        (2, 16), (2, 17), (4, 3), (6, 4)
+    }
+
+    dias_restantes = 0
+    dia_actual = hoy
+    while dia_actual <= fin_mes:
+        if dia_actual.weekday() != 6 and (dia_actual.month, dia_actual.day) not in feriados_bo:
+            dias_restantes += 1
+        dia_actual += timedelta(days=1)
+
+    dias_restantes = max(1, dias_restantes)
+    st.info(f"📅 Días hábiles restantes: **{dias_restantes}**")
 
     if st.session_state.rol == "ADMIN":
         with st.expander("🔄 Actualizar Bases Excel"):
@@ -519,7 +540,7 @@ if mod == "Semáforo de Posiciones":
     pendientes_total = len(p_filt)
     cumplimiento = (conectadas_total / meta_total * 100) if meta_total > 0 else 0
     faltante = max(0, meta_total - conectadas_total)
-    nec_diaria = round(faltante / dias_restantes, 1)
+    nec_diaria = math.ceil(faltante / dias_restantes) if faltante > 0 else 0
     gestores_activos_venta = v_filt["EDV_LIMPIO"].nunique()
 
     c1, c2, c3, c4, c5, c6 = st.columns(6)
