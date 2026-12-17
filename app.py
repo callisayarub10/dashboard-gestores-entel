@@ -34,7 +34,14 @@ st.markdown("""
     section[data-testid="stSidebar"] .stButton>button {
         background-color: rgba(255, 255, 255, 0.1) !important;
         color: #FFFFFF !important; border: 1px solid rgba(255,255,255,0.2) !important;
-        border-radius: 8px; text-align: left; justify-content: flex-start; font-weight: 500;
+        border-radius: 8px; text-align: left !important; justify-content: flex-start !important; font-weight: 500;
+        padding-left: 14px !important;
+    }
+    section[data-testid="stSidebar"] .stButton>button div,
+    section[data-testid="stSidebar"] .stButton>button p {
+        text-align: left !important;
+        justify-content: flex-start !important;
+        width: 100% !important;
     }
     section[data-testid="stSidebar"] .stButton>button:hover { background-color: rgba(255, 255, 255, 0.25) !important; }
     .entel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 16px; }
