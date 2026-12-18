@@ -550,14 +550,17 @@ if mod == "Semáforo de Posiciones":
     faltante = max(0, meta_total - conectadas_total)
     nec_diaria = math.ceil(faltante / dias_restantes) if faltante > 0 else 0
     gestores_activos_venta = v_filt["EDV_LIMPIO"].nunique()
+    tendencia_total = conectadas_total + pendientes_total
+    pct_tendencia = (tendencia_total / meta_total * 100) if meta_total > 0 else 0
 
-    c1, c2, c3, c4, c5, c6 = st.columns(6)
-    c1.markdown(f'<div class="kpi-card"><div class="kpi-title">🎯 OBJETIVO MES</div><div class="kpi-value">{meta_total:,}</div><div class="kpi-sub">Faltante: <span class="kpi-red">{faltante:,}</span></div></div>', unsafe_allow_html=True)
+    c1, c2, c3, c4, c5, c6, c7 = st.columns(7)
+    c1.markdown(f'<div class="kpi-card"><div class="kpi-title">🎯 OBJETIVO MES</div><div class="kpi-value">{meta_total:,}</div><div class="kpi-sub">Faltante: {faltante:,}</div></div>', unsafe_allow_html=True)
     c2.markdown(f'<div class="kpi-card"><div class="kpi-title">✅ VENTAS CONECTADAS</div><div class="kpi-value">{conectadas_total:,}</div><div class="kpi-sub">Cuentas únicas FTTH</div></div>', unsafe_allow_html=True)
-    c3.markdown(f'<div class="kpi-card"><div class="kpi-title">📈 % CUMPLIMIENTO</div><div class="kpi-value">{cumplimiento:.1f}%</div><div class="kpi-sub">Estado: <span class="{"kpi-green" if cumplimiento>=90 else "kpi-red"}">{"ÓPTIMO" if cumplimiento>=90 else "EN SEGUIMIENTO"}</span></div></div>', unsafe_allow_html=True)
-    c4.markdown(f'<div class="kpi-card"><div class="kpi-title">⏳ PENDIENTES</div><div class="kpi-value">{pendientes_total:,}</div><div class="kpi-sub">Tendencia: <b>{conectadas_total + pendientes_total:,}</b></div></div>', unsafe_allow_html=True)
-    c5.markdown(f'<div class="kpi-card"><div class="kpi-title">⚡ NECESIDAD DIARIA</div><div class="kpi-value">{nec_diaria}</div><div class="kpi-sub">Restan <b>{dias_restantes}</b> días</div></div>', unsafe_allow_html=True)
-    c6.markdown(f'<div class="kpi-card"><div class="kpi-title">👥 GESTORES ACTIVOS</div><div class="kpi-value">{gestores_activos_venta}/{len(dim_filtrada)}</div><div class="kpi-sub">Prom: <b>{round(conectadas_total/max(1,gestores_activos_venta),1)}</b> vtas</div></div>', unsafe_allow_html=True)
+    c3.markdown(f'<div class="kpi-card"><div class="kpi-title">📈 % CUMPLIMIENTO</div><div class="kpi-value">{cumplimiento:.1f}%</div><div class="kpi-sub">Estado: {"EN META" if cumplimiento >= 100 else "EN SEGUIMIENTO"}</div></div>', unsafe_allow_html=True)
+    c4.markdown(f'<div class="kpi-card"><div class="kpi-title">⏳ PENDIENTES</div><div class="kpi-value">{pendientes_total:,}</div><div class="kpi-sub">En ruta técnica</div></div>', unsafe_allow_html=True)
+    c5.markdown(f'<div class="kpi-card"><div class="kpi-title">🚀 TENDENCIA</div><div class="kpi-value">{tendencia_total:,}</div><div class="kpi-sub">Proy: {pct_tendencia:.1f}%</div></div>', unsafe_allow_html=True)
+    c6.markdown(f'<div class="kpi-card"><div class="kpi-title">⚡ NECESIDAD DIARIA</div><div class="kpi-value">{nec_diaria}</div><div class="kpi-sub">Restan {dias_restantes} días</div></div>', unsafe_allow_html=True)
+    c7.markdown(f'<div class="kpi-card"><div class="kpi-title">👥 GESTORES ACTIVOS</div><div class="kpi-value">{gestores_activos_venta}/{len(dim_filtrada)}</div><div class="kpi-sub">Prom: {(conectadas_total/max(1, len(dim_filtrada))):.1f} vtas</div></div>', unsafe_allow_html=True)
 
     st.markdown("<br>", unsafe_allow_html=True)
     archivos_hist = [f for f in os.listdir(CARPETA_DATOS) if "HISTORICO" in f.upper() and "NOVIEMBRE" not in f.upper() and f.endswith((".xlsx", ".xls"))] if os.path.exists(CARPETA_DATOS) else []
