@@ -537,9 +537,15 @@ if col_f_mes and not v_filt.empty:
 
 if mod == "Semáforo de Posiciones":
 
+    p_solo_inst = p_filt.copy()
+    if not p_solo_inst.empty:
+        col_t_sem = "ULTIMA_TAREA" if "ULTIMA_TAREA" in p_solo_inst.columns else next((c for c in p_solo_inst.columns if "TAREA" in c), None)
+        if col_t_sem:
+            p_solo_inst = p_solo_inst[p_solo_inst[col_t_sem].apply(lambda x: clasificar_tarea_pendiente(x)[0] == "Pendiente Instalacion")].copy()
+
     meta_total = int(dim_filtrada["OBJETIVO"].sum())
     conectadas_total = len(v_filt)
-    pendientes_total = len(p_filt)
+    pendientes_total = len(p_solo_inst)
     cumplimiento = (conectadas_total / meta_total * 100) if meta_total > 0 else 0
     faltante = max(0, meta_total - conectadas_total)
     nec_diaria = math.ceil(faltante / dias_restantes) if faltante > 0 else 0
@@ -642,7 +648,7 @@ if mod == "Semáforo de Posiciones":
                 st.plotly_chart(fig_donut, width="stretch")
 
     ventas_g = v_filt.groupby("EDV_LIMPIO").size().reset_index(name="CONECTADAS")
-    pend_g = p_filt.groupby("EDV_LIMPIO").size().reset_index(name="PENDIENTES") if not p_filt.empty else pd.DataFrame(columns=["EDV_LIMPIO", "PENDIENTES"])
+    pend_g = p_solo_inst.groupby("EDV_LIMPIO").size().reset_index(name="PENDIENTES") if not p_solo_inst.empty else pd.DataFrame(columns=["EDV_LIMPIO", "PENDIENTES"])
     ranking = dim_filtrada[["PROFESIONAL", "EDV_LIMPIO", "OBJETIVO"]].merge(ventas_g, on="EDV_LIMPIO", how="left").merge(pend_g, on="EDV_LIMPIO", how="left")
     ranking = ranking.rename(columns={"EDV_LIMPIO": "GESTOR"})
     ranking["CONECTADAS"] = ranking["CONECTADAS"].fillna(0).astype(int)
