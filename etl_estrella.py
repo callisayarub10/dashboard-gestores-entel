@@ -90,7 +90,7 @@ def cargar_esquema_estrella():
         huerfanos = ventas[~ventas["EDV_LIMPIO"].isin(gestores_validos)][col_vend_v].unique().tolist()
         fact_ventas = ventas[ventas["EDV_LIMPIO"].isin(gestores_validos)].copy()
 
-    # 2. Pendientes: Unifica hojas, elimina duplicados por solicitud y excluye Columna R ya instalada en Columna AA
+    # 2. Pendientes: Unifica hojas y elimina duplicados por solicitud (sin cruzar con cuentas conectadas)
     fact_pendientes = pd.DataFrame(columns=["EDV_LIMPIO"])
     if df_pendientes is not None:
         pend = df_pendientes.copy()
@@ -103,20 +103,7 @@ def cargar_esquema_estrella():
         if col_vend_p:
             pend["EDV_LIMPIO"] = limpiar_texto(pend[col_vend_p])
             pend = pend[pend["EDV_LIMPIO"].isin(gestores_validos)].copy()
-            
-            if len(pend.columns) > 17:
-                pend["CUENTA_STR"] = normalizar_cuenta(pend.iloc[:, 17])
-            else:
-                col_cta_p = next((c for c in pend.columns if "CUENTA" in c), None)
-                pend["CUENTA_STR"] = normalizar_cuenta(pend[col_cta_p]) if col_cta_p else ""
-
-            # Excluir únicamente las cuentas de Columna R que ya figuran instaladas en Columna AA
-        pend = pend[(pend["CUENTA_STR"] == "") | (~pend["CUENTA_STR"].isin(cuentas_conectadas))].copy()
-        col_tarea = next((c for c in pend.columns if "TAREA" in c.upper()), None)
-        if col_tarea:
-            pend = pend[~limpiar_texto(pend[col_tarea]).str.replace("Ó", "O").str.contains("EDITAR REPORTE INSTALACION", na=False)].copy()
-        fact_pendientes = pend
-
+            fact_pendientes = pend
 
     # 3. Cartera y Mora
     fact_mora = pd.DataFrame(columns=["EDV_LIMPIO"])
