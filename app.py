@@ -252,20 +252,9 @@ def sincronizar_ingresos(fact_pendientes, dim_gestores):
 fact_ingresos_hist = sincronizar_ingresos(fact_pendientes, dim_gestores)
 if not fact_pendientes.empty:
     # 1. Excluir cuentas ya instaladas en el histórico (Noviembre + Diciembre)
-    if not fact_historico.empty and "CUENTA_STR" in fact_pendientes.columns:
-        cuentas_hist = set(fact_historico["CUENTA_STR"].astype(str).str.strip()) - {""}
-        fact_pendientes = fact_pendientes[~fact_pendientes["CUENTA_STR"].astype(str).str.strip().isin(cuentas_hist)].copy()
-
-    # 2. Excluir tareas técnicas ya ejecutadas ("Editar Reporte Instalación" / "Revisión Reporte Instalación")
-    col_tarea = next((c for c in fact_pendientes.columns if "TAREA" in c), None)
-    if col_tarea:
-        tarea_norm = (
-            fact_pendientes[col_tarea].astype(str).str.upper()
-            .str.replace("Ó", "O").str.replace("Í", "I").str.replace("Á", "A")
-        )
+    ...
         tareas_excluir = ["EDITAR REPORTE INSTALACION", "REVISION REPORTE INSTALACION"]
         fact_pendientes = fact_pendientes[~tarea_norm.apply(lambda t: any(ex in t for ex in tareas_excluir))].copy()
-
 
 if "autenticado" not in st.session_state:
     st.session_state.autenticado = False
@@ -481,23 +470,33 @@ def limpiar_telefono(val):
     digitos = re.sub(r"\D", "", s)
     return digitos if len(digitos) >= 6 else "0"
 
+def clasificar_tarea_pendiente(tarea):
+    t = str(tarea).strip().upper()
+    if "ANALYZE REJECTION" in t or "ANALIZAR" in t:
+        return "Rechazado", "Analizar el rechazo", 1
+    elif "APPOINTMENT" in t or "NOMBRAMIENTO" in t or "CITA" in t:
+        return "Pendiente Instalacion", "Nombramiento", 1
+    elif t == "INSTALL" or "INSTALAR" in t or "EN INSTALACION" in t:
+        return "Pendiente Instalacion", "Instalar", 2
+    elif "NOTIFY SN" in t or "NOTIFICAR A SN" in t:
+        return "Pendiente Instalacion", "Notificar a SN", 3
+    elif "RESOURCE ASSIGNMENT" in t or "ASIGNACION DE RECURSOS" in t:
+        return "Pendiente Instalacion", "Asignación de recursos", 4
+    elif "EDIT INSTALL REPORT" in t or "EDITAR" in t:
+        return "Instalado - Pendiente cierre", "Editar informe de instalación", 0
+    elif "INSTALL REPORT CHECK" in t or "COMPROBACION" in t or "REVISION" in t:
+        return "Instalado - Pendiente cierre", "Comprobación de informes de instalación", 0
+    elif "NOTIFY BILLING" in t or "FACTURACION" in t:
+        return "Instalado - Pendiente cierre", "Notificar facturación", 0
+    elif "ORDER COMPLETE" in t or "PEDIDO COMPLETO" in t:
+        return "Instalado - Pendiente cierre", "Pedido completo", 0
+    elif "SN SURE" in t or "SN CLARO" in t:
+        return "Instalado - Pendiente cierre", "SN Claro", 0
+    return "Pendiente Instalacion", str(tarea).strip(), 1
+
 def traducir_tarea(tarea):
-    t = str(tarea).strip()
-    mapa_tareas = {
-        "ANALYZE REJECTION": "Analizar Rechazo",
-        "INSTALL REPORT CHECK": "Revisión Reporte Instalación",
-        "EDIT INSTALL REPORT": "Editar Reporte Instalación",
-        "APPOINTMENT": "Cita Programada",
-        "INSTALL": "En Instalación",
-        "CANCEL": "Cancelado",
-        "WAIT": "En Espera",
-        "CHECK": "Verificación"
-    }
-    t_up = t.upper()
-    for eng, esp in mapa_tareas.items():
-        if eng in t_up:
-            return esp
-    return t
+    return clasificar_tarea_pendiente(tarea)[1]
+
 
 def render_tabla_corporativa(df, nombre_excel, reglas_pildora=None, cols_negrita=None, tooltips_df=None):
     buffer = io.BytesIO()
@@ -705,29 +704,37 @@ elif mod == "Pendientes y Seguimiento":
         df_p = df_p[df_p.astype(str).apply(lambda x: x.str.contains(busq_cuenta, case=False, na=False)).any(axis=1)]
     if busq_texto and not df_p.empty:
         df_p = df_p[df_p.astype(str).apply(lambda x: x.str.contains(busq_texto, case=False, na=False)).any(axis=1)]
-    df_p = df_p[~df_p.astype(str).apply(lambda r: r.str.upper().str.replace("Ó", "O").str.contains("EDIT|REPORTE INSTALACION|INSTALLATION REPORT|REVISION|REVIEW", na=False)).any(axis=1)].copy()
-    
+
     if not df_p.empty:
-        t_series = df_p["ULTIMA_TAREA"].fillna("").astype(str).str.upper() if "ULTIMA_TAREA" in df_p.columns else pd.Series("", index=df_p.index)
-        n_rechazo = int(t_series.str.contains("REJECT").sum())
-        n_cita_inst = int(t_series.str.contains("APPOINTMENT|INSTALL").sum())
-        n_otros = max(0, len(df_p) - n_rechazo - n_cita_inst)
+        col_t = "ULTIMA_TAREA" if "ULTIMA_TAREA" in df_p.columns else next((c for c in df_p.columns if "TAREA" in c), None)
+        clasif = df_p[col_t].apply(clasificar_tarea_pendiente) if col_t else pd.Series([("Pendiente Instalacion", "-", 1)] * len(df_p), index=df_p.index)
+        df_p["DETALLE_CONS"] = [c[0] for c in clasif]
+        df_p["TAREA_ESP"] = [c[1] for c in clasif]
+        df_p["ETAPA_NUM"] = [c[2] for c in clasif]
+
+        n_pend_inst = int((df_p["DETALLE_CONS"] == "Pendiente Instalacion").sum())
+        n_inst_cierre = int((df_p["DETALLE_CONS"] == "Instalado - Pendiente cierre").sum())
+        n_rechazado = int((df_p["DETALLE_CONS"] == "Rechazado").sum())
         tot_p = len(df_p)
 
         p1, p2, p3, p4 = st.columns(4)
-        p1.markdown(f'<div class="kpi-card"><div class="kpi-title">⏳ TOTAL PENDIENTES</div><div class="kpi-value">{tot_p:,}</div><div class="kpi-sub">Depurados vs. Conectados</div></div>', unsafe_allow_html=True)
-        p2.markdown(f'<div class="kpi-card"><div class="kpi-title">🛠️ CITA / EN INSTALACIÓN</div><div class="kpi-value">{n_cita_inst:,}</div><div class="kpi-sub">En ruta técnica</div></div>', unsafe_allow_html=True)
-        p3.markdown(f'<div class="kpi-card"><div class="kpi-title">⚠️ RECHAZADOS</div><div class="kpi-value">{n_rechazo:,}</div><div class="kpi-sub">Analizar rechazo</div></div>', unsafe_allow_html=True)
-        p4.markdown(f'<div class="kpi-card"><div class="kpi-title">📋 EN VALIDACIÓN / OTROS</div><div class="kpi-value">{n_otros:,}</div><div class="kpi-sub">Revisión / Edición reporte</div></div>', unsafe_allow_html=True)
+        p1.markdown(f'<div class="kpi-card"><div class="kpi-title">🛠️ PENDIENTES DE INSTALACIÓN</div><div class="kpi-value">{n_pend_inst:,}</div><div class="kpi-sub">Etapas 1 a 4 (En ruta técnica)</div></div>', unsafe_allow_html=True)
+        p2.markdown(f'<div class="kpi-card"><div class="kpi-title">✅ INSTALADOS (PEND. CIERRE)</div><div class="kpi-value">{n_inst_cierre:,}</div><div class="kpi-sub">Etapa 0 (Cierre administrativo)</div></div>', unsafe_allow_html=True)
+        p3.markdown(f'<div class="kpi-card"><div class="kpi-title">⚠️ RECHAZADOS</div><div class="kpi-value">{n_rechazado:,}</div><div class="kpi-sub">Analizar el rechazo</div></div>', unsafe_allow_html=True)
+        p4.markdown(f'<div class="kpi-card"><div class="kpi-title">📋 TOTAL EN BANDEJA</div><div class="kpi-value">{tot_p:,}</div><div class="kpi-sub">Todos los registros cargados</div></div>', unsafe_allow_html=True)
         st.markdown("<br>", unsafe_allow_html=True)
 
-        filtro_tarea = st.radio("Filtrar vista rápida:", ["TODOS", "SOLO RECHAZADOS", "CITA / EN INSTALACIÓN", "SIN RECHAZADOS (ACTIVOS)"], horizontal=True)
-        if filtro_tarea == "SOLO RECHAZADOS":
-            df_p = df_p[t_series.str.contains("REJECT")].copy()
-        elif filtro_tarea == "CITA / EN INSTALACIÓN":
-            df_p = df_p[t_series.str.contains("APPOINTMENT|INSTALL")].copy()
-        elif filtro_tarea == "SIN RECHAZADOS (ACTIVOS)":
-            df_p = df_p[~t_series.str.contains("REJECT")].copy()
+        filtro_tarea = st.radio(
+            "Filtrar vista rápida:",
+            ["PENDIENTES DE INSTALACIÓN", "INSTALADOS (PEND. CIERRE)", "RECHAZADOS", "TODOS"],
+            horizontal=True
+        )
+        if filtro_tarea == "PENDIENTES DE INSTALACIÓN":
+            df_p = df_p[df_p["DETALLE_CONS"] == "Pendiente Instalacion"].copy()
+        elif filtro_tarea == "INSTALADOS (PEND. CIERRE)":
+            df_p = df_p[df_p["DETALLE_CONS"] == "Instalado - Pendiente cierre"].copy()
+        elif filtro_tarea == "RECHAZADOS":
+            df_p = df_p[df_p["DETALLE_CONS"] == "Rechazado"].copy()
 
     df_show_p = pd.DataFrame()
     if not df_p.empty:
@@ -740,15 +747,16 @@ elif mod == "Pendientes y Seguimiento":
         if col_cli_p: df_show_p["NOMBRE CLIENTE"] = df_p[col_cli_p]
         col_loc_p = next((c for c in ["LOCALIDAD", "CIUDAD", "DEPARTAMENTO", "ZONA"] if c in df_p.columns), None)
         if col_loc_p: df_show_p["LOCALIDAD"] = df_p[col_loc_p]
-        if "ESTADO_SOLICITUD" in df_p.columns: df_show_p["ESTADO"] = df_p["ESTADO_SOLICITUD"]
-        if "ULTIMA_TAREA" in df_p.columns: df_show_p["ÚLTIMA TAREA"] = df_p["ULTIMA_TAREA"].apply(traducir_tarea)
+        df_show_p["DETALLE A CONSIDERAR"] = df_p["DETALLE_CONS"]
+        df_show_p["ÚLTIMA TAREA"] = df_p["TAREA_ESP"]
+        df_show_p["ETAPA"] = df_p["ETAPA_NUM"].astype(str)
         df_show_p["GESTOR"] = df_p["EDV_LIMPIO"]
 
         col_fec_p = next((c for c in df_p.columns if "FECHA" in c), None)
         if col_fec_p:
             fec_ing = pd.to_datetime(df_p[col_fec_p], dayfirst=True, errors="coerce")
-            hoy = pd.Timestamp.now().normalize()
-            dias_trans = (hoy - fec_ing.dt.normalize()).dt.days
+            hoy_p = pd.Timestamp.now().normalize()
+            dias_trans = (hoy_p - fec_ing.dt.normalize()).dt.days
             df_show_p["DÍAS INGRESO"] = dias_trans.apply(lambda d: f"{int(d)} días" if pd.notna(d) and d >= 0 else "-")
         else:
             df_show_p["DÍAS INGRESO"] = "-"
@@ -760,16 +768,20 @@ elif mod == "Pendientes y Seguimiento":
         num = int(v.split()[0])
         return "pill-red" if num > 7 else ("pill-yellow" if num > 3 else "pill-green")
 
+    def color_detalle(v):
+        if "Instalado" in v: return "pill-green"
+        if "Rechazado" in v: return "pill-red"
+        return "pill-yellow"
+
     render_tabla_corporativa(
         df_show_p,
         "Pendientes_Seguimiento.xlsx",
         reglas_pildora={
-            "ESTADO": lambda v: "pill-yellow" if "PENDIENTE" in v.upper() else "pill-blue",
+            "DETALLE A CONSIDERAR": color_detalle,
             "DÍAS INGRESO": color_dias
         },
-        cols_negrita=["N°", "SOLICITUD", "GESTOR"]
+        cols_negrita=["N°", "SOLICITUD", "ETAPA", "GESTOR"]
     )
-
 
 
 elif mod == "Cartera y Mora":
