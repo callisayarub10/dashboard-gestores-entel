@@ -659,7 +659,7 @@ if mod == "Semáforo de Posiciones":
     ranking["OBJETIVO"] = ranking["OBJETIVO"].astype(int)
     ranking["DIFERENCIA"] = (ranking["OBJETIVO"] - ranking["CONECTADAS"]).clip(lower=0)
     ranking["% CUMP."] = ranking.apply(lambda r: f"{round((r['CONECTADAS'] / r['OBJETIVO'] * 100), 1)}%" if r["OBJETIVO"] > 0 else "0.0%", axis=1)
-    ranking["NEC. DIARIA"] = (ranking["DIFERENCIA"] / dias_restantes).round(1)
+    ranking["NEC. DIARIA"] = np.ceil(ranking["DIFERENCIA"] / dias_restantes).astype(int)
     ranking["TENDENCIA"] = ranking["CONECTADAS"] + ranking["PENDIENTES"]
     ranking = ranking.sort_values(by=["CONECTADAS", "OBJETIVO"], ascending=False).reset_index(drop=True)
     ranking.insert(0, "POSICIÓN", ranking.index + 1)
