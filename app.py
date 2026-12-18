@@ -250,11 +250,6 @@ def sincronizar_ingresos(fact_pendientes, dim_gestores):
     return df_i
 
 fact_ingresos_hist = sincronizar_ingresos(fact_pendientes, dim_gestores)
-if not fact_pendientes.empty:
-    # 1. Excluir cuentas ya instaladas en el histórico (Noviembre + Diciembre)
-    ...
-        tareas_excluir = ["EDITAR REPORTE INSTALACION", "REVISION REPORTE INSTALACION"]
-        fact_pendientes = fact_pendientes[~tarea_norm.apply(lambda t: any(ex in t for ex in tareas_excluir))].copy()
 
 if "autenticado" not in st.session_state:
     st.session_state.autenticado = False
