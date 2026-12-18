@@ -908,6 +908,7 @@ elif mod == "Cartera y Mora":
             render_tabla_corporativa(res_mp, "Mora_Por_Profesional.xlsx", reglas_pildora={"PENDIENTES": lambda v: "pill-red" if int(v) > 0 else "pill-green", "PAGADOS": lambda v: "pill-green"}, cols_negrita=["PROFESIONAL"])
         with mtab3:
             render_tabla_corporativa(tabla_mora, "Cartera_Mora_Clientes.xlsx", reglas_pildora=reglas_m, cols_negrita=["CUENTA", "GESTOR"], tooltips_df=tooltips_mora)
+
 elif mod == "Historico MTD":
     st.subheader("📅 Histórico de Ventas Conectadas: MTD vs LMTD")
     if fact_historico.empty:
@@ -983,11 +984,12 @@ elif mod == "Historico MTD":
                         subtabs = st.tabs(nombres_tabs)
                         for idx, per in enumerate(periodos_ord):
                             with subtabs[idx]:
-                                df_mes_h = validos[validos["PERIODO_M"] == per].copy()
+                                df_mes_h = validos[validos["PERIODO_M"] == per].reset_index(drop=True)
                                 tabla_m = df_mes_h[["FECHA_TXT", "CUENTA", "CLIENTE", "PLAN", "LOCALIDAD", col_gest, "PROFESIONAL"]].copy()
                                 tabla_m.columns = ["FECHA INSTALACIÓN", "CUENTA", "CLIENTE", "PLAN", "LOCALIDAD", "GESTOR", "PROFESIONAL"]
+                                tabla_m.insert(0, "N°", df_mes_h.index + 1)
                                 nombre_xlsx = f"Ventas_{meses_nombre[per.month]}_{per.year}.xlsx"
-                                render_tabla_corporativa(tabla_m, nombre_xlsx, cols_negrita=["CUENTA", "GESTOR"])
+                                render_tabla_corporativa(tabla_m, nombre_xlsx, cols_negrita=["N°", "CUENTA", "GESTOR"])
                     else:
                         st.info("Aún no hay meses cerrados cargados en el histórico.")
                 else:
