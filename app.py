@@ -749,8 +749,7 @@ elif mod == "Pendientes y Seguimiento":
         col_loc_p = next((c for c in ["LOCALIDAD", "CIUDAD", "DEPARTAMENTO", "ZONA"] if c in df_p.columns), None)
         if col_loc_p: df_show_p["LOCALIDAD"] = df_p[col_loc_p]
         df_show_p["DETALLE A CONSIDERAR"] = df_p["DETALLE_CONS"]
-        df_show_p["ÚLTIMA TAREA"] = df_p["TAREA_ESP"]
-        df_show_p["ETAPA"] = df_p["ETAPA_NUM"].astype(str)
+        df_show_p["ÚLTIMA TAREA"] = df_p[col_t].astype(str).str.strip() if col_t else "-"
         df_show_p["GESTOR"] = df_p["EDV_LIMPIO"]
 
         col_fec_p = next((c for c in df_p.columns if "FECHA" in c), None)
@@ -781,7 +780,7 @@ elif mod == "Pendientes y Seguimiento":
             "DETALLE A CONSIDERAR": color_detalle,
             "DÍAS INGRESO": color_dias
         },
-        cols_negrita=["N°", "SOLICITUD", "ETAPA", "GESTOR"]
+        cols_negrita=["N°", "SOLICITUD", "GESTOR"]
     )
 
 
