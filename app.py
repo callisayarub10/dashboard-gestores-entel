@@ -862,10 +862,13 @@ elif mod == "Cartera y Mora":
 
         if col_periodo:
             df_m["MES_GESTION"] = df_m[col_periodo].apply(formatear_periodo)
-            opciones_mes = ["TODOS LOS MESES"] + sorted(df_m["MES_GESTION"].unique().tolist())
-            mes_sel = st.selectbox("📅 Seleccionar Mes de Gestión (Cohorte de Instalación):", opciones_mes)
+            df_m["_ORD_PER"] = df_m[col_periodo].astype(str).str.replace(r"\D", "", regex=True).str[:6]
+            meses_ord = df_m[["MES_GESTION", "_ORD_PER"]].drop_duplicates().sort_values("_ORD_PER")["MES_GESTION"].tolist()
+            opciones_mes = ["TODOS LOS MESES"] + meses_ord
+            mes_sel = st.radio("🗓️ Seleccionar Mes de Gestión (Cohorte de Instalación):", opciones_mes, horizontal=True)
             if mes_sel != "TODOS LOS MESES":
                 df_m = df_m[df_m["MES_GESTION"] == mes_sel].copy()
+
 
         df_m["PROFESIONAL"] = df_m["EDV_LIMPIO"].map(mapa_edv_prof).fillna("SIN ASIGNAR")
         df_m["GESTOR"] = df_m["EDV_LIMPIO"]
