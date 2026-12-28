@@ -939,7 +939,7 @@ elif mod == "Cartera y Mora":
                 tooltips_mora[etiq] = [f"Monto a pagar: Bs. {d:,.2f}" if (p <= 0 and f > 0) else "" for p, f, d in zip(pag_num, fact_num, deuda_mes)]
                 reglas_m[etiq] = lambda v: "pill-green" if v == "SI" else ("pill-red" if v == "NO" else "pill-blue")
 
-        mtab1, mtab2, mtab3 = st.tabs(["👤 Resumen por Gestor", "🏢 Resumen por Profesional", "📋 Detalle por Cliente"])
+        mtab1, mtab2, mtab3 = st.tabs(["📋 Detalle por Cliente", "👤 Resumen por Gestor", "🏢 Resumen por Profesional"])
         with mtab1:
             res_mg = df_m.groupby(["PROFESIONAL", "GESTOR"]).agg(
                 EVALUADOS=("GESTOR", "count"),
