@@ -920,9 +920,17 @@ elif mod == "Cartera y Mora":
         col_cli = next((c for c in df_m.columns if "NOMBRE" in c or "CLIENTE" in c), None)
         if col_cli: tabla_mora["NOMBRE CLIENTE"] = df_m[col_cli]
 
-        cols_tel = [c for c in df_m.columns if "TEL" in c or "CEL" in c or "FONO" in c]
+        cols_tel = [c for c in df_m.columns if "TEL" in c or "CEL" in c or "FONO" in c or "LINEA" in c]
         for idx_t, ct in enumerate(cols_tel[:2], 1):
-            tabla_mora[f"TELÉFONO {idx_t}"] = df_m[ct].apply(limpiar_telefono)
+            tabla_mora[f"TELÉFONO {idx_t}"] = (
+                df_m[ct]
+                .fillna("")
+                .astype(str)
+                .str.strip()
+                .str.replace(r"\.0$", "", regex=True)
+                .replace({"": "-", "0": "-", "nan": "-", "None": "-"})
+            )
+
 
         col_pl_m = next((c for c in df_m.columns if "PLAN" in c or "PAQUETE" in c), None)
         if col_pl_m: tabla_mora["PLAN"] = df_m[col_pl_m]
