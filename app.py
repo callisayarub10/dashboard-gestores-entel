@@ -715,7 +715,15 @@ elif mod == "Pendientes y Seguimiento":
         df_p["DETALLE_CONS"] = [c[0] for c in clasif]
         df_p["TAREA_ESP"] = [c[1] for c in clasif]
         df_p["ETAPA_NUM"] = [c[2] for c in clasif]
+        col_cta_p = next((c for c in df_p.columns if "CUENTA" in c), None)
+        col_cta_v = next((c for c in fact_ventas.columns if "CUENTA" in c), None) if not fact_ventas.empty else None
+        if col_cta_p and col_cta_v:
+            ctas_conectadas = set(fact_ventas[col_cta_v].astype(str).str.strip().str.replace(r"\.0$", "", regex=True))
+            ctas_pend_norm = df_p[col_cta_p].astype(str).str.strip().str.replace(r"\.0$", "", regex=True)
+            ya_conectado = (df_p["DETALLE_CONS"] == "Instalado - Pendiente cierre") & (ctas_pend_norm.isin(ctas_conectadas))
+            df_p = df_p[~ya_conectado].copy()
 
+        
         col_pl = "PLAN_ORIGEN" if "PLAN_ORIGEN" in df_p.columns else next((c for c in df_p.columns if "PLAN" in c or "PAQUETE" in c), None)
         def get_tds(sub_df):
             if sub_df.empty or not col_pl:
