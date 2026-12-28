@@ -716,17 +716,36 @@ elif mod == "Pendientes y Seguimiento":
         df_p["TAREA_ESP"] = [c[1] for c in clasif]
         df_p["ETAPA_NUM"] = [c[2] for c in clasif]
 
-        n_pend_inst = int((df_p["DETALLE_CONS"] == "Pendiente Instalacion").sum())
-        n_inst_cierre = int((df_p["DETALLE_CONS"] == "Instalado - Pendiente cierre").sum())
-        n_rechazado = int((df_p["DETALLE_CONS"] == "Rechazado").sum())
-        tot_p = len(df_p)
+        col_pl = "PLAN_ORIGEN" if "PLAN_ORIGEN" in df_p.columns else next((c for c in df_p.columns if "PLAN" in c or "PAQUETE" in c), None)
+        def get_tds(sub_df):
+            if sub_df.empty or not col_pl:
+                return 0, 0, 0
+            s = sub_df[col_pl].astype(str).str.strip().str.upper()
+            t = int(s.str.contains("TRIPLE|3P", regex=True).sum())
+            d = int(s.str.contains("DOBLE|DUO|2P", regex=True).sum())
+            simp = len(sub_df) - t - d
+            return t, d, simp
+
+        df_pi = df_p[df_p["DETALLE_CONS"] == "Pendiente Instalacion"]
+        df_ic = df_p[df_p["DETALLE_CONS"] == "Instalado - Pendiente cierre"]
+        df_rc = df_p[df_p["DETALLE_CONS"] == "Rechazado"]
+
+        n_pend_inst, n_inst_cierre, n_rechazado, tot_p = len(df_pi), len(df_ic), len(df_rc), len(df_p)
+        t1, d1, s1 = get_tds(df_pi)
+        t2, d2, s2 = get_tds(df_ic)
+        t3, d3, s3 = get_tds(df_rc)
+        t4, d4, s4 = get_tds(df_p)
+
+        def badge_tds(t, d, s):
+            return f'<div style="font-size:0.75rem; line-height:1.25; color:#475569; font-weight:600; text-align:right;">🟣 Triples: {t}<br>🟠 Dobles: {d}<br>🔵 Simples: {s}</div>'
 
         p1, p2, p3, p4 = st.columns(4)
-        p1.markdown(f'<div class="kpi-card"><div class="kpi-title">🛠️ PENDIENTES DE INSTALACIÓN</div><div class="kpi-value">{n_pend_inst:,}</div><div class="kpi-sub">Etapas 1 a 4 (En ruta técnica)</div></div>', unsafe_allow_html=True)
-        p2.markdown(f'<div class="kpi-card"><div class="kpi-title">✅ INSTALADOS (PEND. CIERRE)</div><div class="kpi-value">{n_inst_cierre:,}</div><div class="kpi-sub">Etapa 0 (Cierre administrativo)</div></div>', unsafe_allow_html=True)
-        p3.markdown(f'<div class="kpi-card"><div class="kpi-title">⚠️ RECHAZADOS</div><div class="kpi-value">{n_rechazado:,}</div><div class="kpi-sub">Analizar el rechazo</div></div>', unsafe_allow_html=True)
-        p4.markdown(f'<div class="kpi-card"><div class="kpi-title">📋 TOTAL EN BANDEJA</div><div class="kpi-value">{tot_p:,}</div><div class="kpi-sub">Todos los registros cargados</div></div>', unsafe_allow_html=True)
+        p1.markdown(f'<div class="kpi-card"><div class="kpi-title">🛠️ PENDIENTES DE INSTALACIÓN</div><div style="display:flex; justify-content:space-between; align-items:center;"><div class="kpi-value">{n_pend_inst:,}</div>{badge_tds(t1, d1, s1)}</div><div class="kpi-sub">Etapas 1 a 4 (En ruta técnica)</div></div>', unsafe_allow_html=True)
+        p2.markdown(f'<div class="kpi-card"><div class="kpi-title">✅ INSTALADOS (PEND. CIERRE)</div><div style="display:flex; justify-content:space-between; align-items:center;"><div class="kpi-value">{n_inst_cierre:,}</div>{badge_tds(t2, d2, s2)}</div><div class="kpi-sub">Etapa 0 (Cierre administrativo)</div></div>', unsafe_allow_html=True)
+        p3.markdown(f'<div class="kpi-card"><div class="kpi-title">⚠️ RECHAZADOS</div><div style="display:flex; justify-content:space-between; align-items:center;"><div class="kpi-value">{n_rechazado:,}</div>{badge_tds(t3, d3, s3)}</div><div class="kpi-sub">Analizar el rechazo</div></div>', unsafe_allow_html=True)
+        p4.markdown(f'<div class="kpi-card"><div class="kpi-title">📋 TOTAL EN BANDEJA</div><div style="display:flex; justify-content:space-between; align-items:center;"><div class="kpi-value">{tot_p:,}</div>{badge_tds(t4, d4, s4)}</div><div class="kpi-sub">Todos los registros cargados</div></div>', unsafe_allow_html=True)
         st.markdown("<br>", unsafe_allow_html=True)
+
 
         filtro_tarea = st.radio(
             "Filtrar vista rápida:",
