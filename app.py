@@ -751,6 +751,9 @@ elif mod == "Pendientes y Seguimiento":
         if col_cli_p: df_show_p["NOMBRE CLIENTE"] = df_p[col_cli_p]
         col_loc_p = next((c for c in ["LOCALIDAD", "CIUDAD", "DEPARTAMENTO", "ZONA"] if c in df_p.columns), None)
         if col_loc_p: df_show_p["LOCALIDAD"] = df_p[col_loc_p]
+     col_plan_p = "PLAN_ORIGEN" if "PLAN_ORIGEN" in df_p.columns else next((c for c in df_p.columns if "PLAN" in c or "PAQUETE" in c), None)
+     if col_plan_p: df_show_p["PLAN"] = df_p[col_plan_p]
+
         df_show_p["DETALLE A CONSIDERAR"] = df_p["DETALLE_CONS"]
         df_show_p["ÚLTIMA TAREA"] = df_p[col_t].astype(str).str.strip() if col_t else "-"
         df_show_p["GESTOR"] = df_p["EDV_LIMPIO"]
