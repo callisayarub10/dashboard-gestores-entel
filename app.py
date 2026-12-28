@@ -715,13 +715,27 @@ elif mod == "Pendientes y Seguimiento":
         df_p["DETALLE_CONS"] = [c[0] for c in clasif]
         df_p["TAREA_ESP"] = [c[1] for c in clasif]
         df_p["ETAPA_NUM"] = [c[2] for c in clasif]
-        col_cta_p = next((c for c in df_p.columns if "CUENTA" in c), None)
-        col_cta_v = next((c for c in fact_ventas.columns if "CUENTA" in c), None) if not fact_ventas.empty else None
-        if col_cta_p and col_cta_v:
-            ctas_conectadas = set(fact_ventas[col_cta_v].astype(str).str.strip().str.replace(r"\.0$", "", regex=True))
-            ctas_pend_norm = df_p[col_cta_p].astype(str).str.strip().str.replace(r"\.0$", "", regex=True)
-            ya_conectado = (df_p["DETALLE_CONS"] == "Instalado - Pendiente cierre") & (ctas_pend_norm.isin(ctas_conectadas))
+        def limpiar_cta_cmp(serie):
+            return serie.astype(str).str.strip().str.replace(r"\.0$", "", regex=True).str.lstrip("0")
+
+        ctas_conectadas = set()
+        for df_v_ref in [fact_ventas, fact_historico]:
+            if df_v_ref is not None and not df_v_ref.empty:
+                for c_v in [c for c in df_v_ref.columns if "CUENTA" in str(c).upper()]:
+                    ctas_conectadas.update(limpiar_cta_cmp(df_v_ref[c_v]).dropna().tolist())
+        ctas_conectadas.discard("")
+        ctas_conectadas.discard("nan")
+        ctas_conectadas.discard("None")
+
+        cols_cta_p = [c for c in df_p.columns if "CUENTA" in str(c).upper()]
+        if cols_cta_p and ctas_conectadas:
+            en_conectadas = pd.Series(False, index=df_p.index)
+            for c_p in cols_cta_p:
+                en_conectadas = en_conectadas | limpiar_cta_cmp(df_p[c_p]).isin(ctas_conectadas)
+            ya_conectado = (df_p["DETALLE_CONS"] == "Instalado - Pendiente cierre") & en_conectadas
             df_p = df_p[~ya_conectado].copy()
+
+
 
         
         col_pl = "PLAN_ORIGEN" if "PLAN_ORIGEN" in df_p.columns else next((c for c in df_p.columns if "PLAN" in c or "PAQUETE" in c), None)
