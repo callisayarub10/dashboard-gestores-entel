@@ -341,7 +341,7 @@ with st.sidebar:
             if not busq_menu or busq_menu.lower() in etiq.lower():
                 if st.button(etiq, key=f"btn_{clv}", use_container_width=True):
                     st.session_state.modulo_activo = clv
-                    st.session_state.cerrar_menu_movil = st.session_state.get("cerrar_menu_movil", 0) + 1
+                    st.session_state.cerrar_menu_movil = True 
 
 
     hoy = (datetime.utcnow() - timedelta(hours=4)).date()
@@ -553,26 +553,27 @@ if col_f_mes and not v_filt.empty:
 
 
 #para desplegar automaticamente el menu a la izquierda
-seq_cerrar = st.session_state.get("cerrar_menu_movil", 0)
-if seq_cerrar > 0:
-    st.session_state.cerrar_menu_movil = 0
+if st.session_state.get("cerrar_menu_movil", False):
+    st.session_state.cerrar_menu_movil = False
+    uid_movil = datetime.now().timestamp()
     components.html(f"""
     <script>
-    // seq: {seq_cerrar}
-    function cerrarSidebarMovil() {{
-        const doc = window.parent.document;
-        if (window.parent.innerWidth <= 768) {{
-            const btnCerrar = doc.querySelector(
-                '[data-testid="stSidebarCollapseButton"] button, ' +
-                '[data-testid="stSidebarHeader"] button, ' +
-                '[data-testid="stSidebar"] button[aria-label*="Close"], ' +
-                'section[data-testid="stSidebar"] button'
-            );
-            if (btnCerrar) {{ btnCerrar.click(); }}
+    // uid: {uid_movil}
+    (function() {{
+        const win = window.parent;
+        const doc = win.document;
+        function ocultarMenu() {{
+            if (win.innerWidth <= 900) {{
+                const sidebar = doc.querySelector('section[data-testid="stSidebar"]');
+                if (sidebar && sidebar.getAttribute('aria-expanded') === 'true') {{
+                    const btn = sidebar.querySelector('button[kind="header"], [data-testid="stSidebarCollapseButton"] button, [data-testid="stSidebarHeader"] button, button[aria-label*="Close"]');
+                    if (btn) {{ btn.click(); }}
+                }}
+            }}
         }}
-    }}
-    setTimeout(cerrarSidebarMovil, 100);
-    setTimeout(cerrarSidebarMovil, 300);
+        setTimeout(ocultarMenu, 80);
+        setTimeout(ocultarMenu, 250);
+    }})();
     </script>
     """, height=0)
 
