@@ -9,6 +9,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 from etl_estrella import cargar_esquema_estrella, CARPETA_DATOS
+import gspread
 
 import streamlit.components.v1 as components
 
@@ -105,8 +106,43 @@ import json
 ARCHIVO_CLAVES = os.path.join(CARPETA_DATOS, "claves_usuarios.json")
 ARCHIVO_HISTORICO = os.path.join(CARPETA_DATOS, "historico_ventas.csv")
 
+@st.cache_resource
+def obtener_libro_gs():
+    try:
+        gc = gspread.service_account_from_dict(dict(st.secrets["gcp_service_account"]))
+        return gc.open_by_key(st.secrets["sheet_id"])
+    except Exception:
+        return None
+
+def gs_leer_df(nombre_hoja):
+    sh = obtener_libro_gs()
+    if not sh:
+        return None
+    try:
+        ws = sh.worksheet(nombre_hoja)
+        datos = ws.get_all_values()
+        if len(datos) > 1:
+            return pd.DataFrame(datos[1:], columns=datos[0])
+    except Exception:
+        pass
+    return None
+
+def gs_escribir_df(nombre_hoja, df):
+    sh = obtener_libro_gs()
+    if not sh or df is None or df.empty:
+        return
+    try:
+        ws = sh.worksheet(nombre_hoja)
+        df_clean = df.fillna("").astype(str)
+        ws.clear()
+        ws.update([df_clean.columns.tolist()] + df_clean.values.tolist())
+    except Exception:
+        pass
+
 def cargar_claves():
-    os.makedirs(CARPETA_DATOS, exist_ok=True)
+    df_u = gs_leer_df("Usuarios")
+    if df_u is not None and "USUARIO" in df_u.columns and "CLAVE" in df_u.columns:
+        return dict(zip(df_u["USUARIO"].str.strip().str.upper(), df_u["CLAVE"].str.strip()))
     if os.path.exists(ARCHIVO_CLAVES):
         try:
             with open(ARCHIVO_CLAVES, "r", encoding="utf-8") as f:
@@ -121,6 +157,11 @@ def guardar_clave(usuario, nueva_clave):
     claves[usuario.strip().upper()] = nueva_clave.strip()
     with open(ARCHIVO_CLAVES, "w", encoding="utf-8") as f:
         json.dump(claves, f, indent=2)
+    df_u = pd.DataFrame(list(claves.items()), columns=["USUARIO", "CLAVE"])
+    gs_escribir_df("Usuarios", df_u)
+
+
+
 
 import time
 import hashlib
@@ -218,7 +259,9 @@ def sincronizar_ingresos(fact_pendientes, dim_gestores):
         except Exception:
             df_i = pd.DataFrame(columns=cols)
     else:
-        df_i = pd.DataFrame(columns=cols)
+        df_gs_i = gs_leer_df("Ingresos_Diarios")
+        df_i = df_gs_i if (df_gs_i is not None and not df_gs_i.empty) else pd.DataFrame(columns=cols)
+
 
     if fact_pendientes is not None and not fact_pendientes.empty:
         col_fec = next((c for c in fact_pendientes.columns if any(k in c for k in ["FECHA_INGRESO", "FECHA INGRESO", "FEC_ING", "FECHA_SOL", "FECHA CREA", "FECHA"])), None)
@@ -249,7 +292,35 @@ def sincronizar_ingresos(fact_pendientes, dim_gestores):
             df_i = pd.concat([df_i, nuevo], ignore_index=True)
             df_i = df_i.drop_duplicates(subset=["ID_UNICO"], keep="last")
             df_i.to_csv(ARCHIVO_INGRESOS, index=False, encoding="utf-8-sig")
+            gs_escribir_df("Ingresos_Diarios", df_i)
     return df_i
+
+# Este espacio es para Respaldar y recuperar las 5 bases e Ingresos Diarios automáticamente
+
+if dim_gestores is None or dim_gestores.empty:
+    df_gs = gs_leer_df("Objetivos")
+    if df_gs is not None and not df_gs.empty:
+        dim_gestores = df_gs
+        if "OBJETIVO" in dim_gestores.columns:
+            dim_gestores["OBJETIVO"] = pd.to_numeric(dim_gestores["OBJETIVO"], errors="coerce").fillna(0)
+if fact_ventas is None or fact_ventas.empty:
+    df_gs = gs_leer_df("Conectadas")
+    if df_gs is not None and not df_gs.empty:
+        fact_ventas = df_gs
+if fact_pendientes is None or fact_pendientes.empty:
+    df_gs = gs_leer_df("Pendientes")
+    if df_gs is not None and not df_gs.empty:
+        fact_pendientes = df_gs
+if fact_mora is None or fact_mora.empty:
+    df_gs = gs_leer_df("Mora")
+    if df_gs is not None and not df_gs.empty:
+        fact_mora = df_gs
+if fact_historico is None or fact_historico.empty:
+    df_gs = gs_leer_df("Historico")
+    if df_gs is not None and not df_gs.empty:
+        fact_historico = df_gs
+
+
 
 fact_ingresos_hist = sincronizar_ingresos(fact_pendientes, dim_gestores)
 
@@ -373,6 +444,13 @@ with st.sidebar:
                     with open(os.path.join(CARPETA_DATOS, arch.name), "wb") as f:
                         f.write(arch.getbuffer())
                 st.cache_data.clear()
+                d_g, f_v, f_p, f_m, f_h = cargar_esquema_estrella()
+                gs_escribir_df("Objetivos", d_g)
+                gs_escribir_df("Conectadas", f_v)
+                gs_escribir_df("Pendientes", f_p)
+                gs_escribir_df("Mora", f_m)
+                gs_escribir_df("Historico", f_h)
+
                 st.rerun()
         with st.expander("🔑 Restablecer clave de usuario"):
             claves_act = cargar_claves()
@@ -395,6 +473,7 @@ with st.sidebar:
                         del claves_act[gestor_sel]
                         with open(ARCHIVO_CLAVES, "w", encoding="utf-8") as f:
                             json.dump(claves_act, f, indent=2)
+                            gs_escribir_df("Usuarios", pd.DataFrame(list(claves_act.items()), columns=["USUARIO", "CLAVE"]))
                     st.success(f"Clave de {gestor_sel} restablecida a 1234.")
             else:
                 st.info("No hay usuarios cargados.")
