@@ -109,9 +109,7 @@ ARCHIVO_HISTORICO = os.path.join(CARPETA_DATOS, "historico_ventas.csv")
 @st.cache_resource
 def obtener_libro_gs():
     try:
-        creds = dict(st.secrets["gcp_service_account"])
-        if "private_key" in creds:
-            creds["private_key"] = creds["private_key"].replace("\\n", "\n")
+        creds = json.loads(st.secrets["gcp_json"])
         gc = gspread.service_account_from_dict(creds)
         return gc.open_by_key(st.secrets["sheet_id"])
     except Exception as e:
