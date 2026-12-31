@@ -338,10 +338,10 @@ with st.sidebar:
             ("📅 Ventas Meses Anteriores", "Historico MTD"),
             ("💰 Simulador de Comisiones", "Comisiones")
         ]:
-        if not busq_menu or busq_menu.lower() in etiq.lower():
-            if st.button(etiq, key=f"btn_{clv}", use_container_width=True):
-                st.session_state.modulo_activo = clv
-                st.session_state.cerrar_menu_movil = True
+            if not busq_menu or busq_menu.lower() in etiq.lower():
+                if st.button(etiq, key=f"btn_{clv}", use_container_width=True):
+                    st.session_state.modulo_activo = clv
+                    st.session_state.cerrar_menu_movil = True
 
 
     hoy = (datetime.utcnow() - timedelta(hours=4)).date()
