@@ -562,21 +562,33 @@ if st.session_state.get("cerrar_menu_movil", False):
     (function() {{
         const win = window.parent;
         const doc = win.document;
-        function ocultarMenu() {{
+        function cerrarMenuCelular() {{
             if (win.innerWidth <= 900) {{
                 const sidebar = doc.querySelector('section[data-testid="stSidebar"]');
                 if (sidebar && sidebar.getAttribute('aria-expanded') === 'true') {{
-                    const btn = sidebar.querySelector('button[kind="header"], [data-testid="stSidebarCollapseButton"] button, [data-testid="stSidebarHeader"] button, button[aria-label*="Close"]');
-                    if (btn) {{ btn.click(); }}
+                    // 1. Buscar botón de cierre en cualquier parte de la cabecera o sidebar
+                    const btn = doc.querySelector('[data-testid="stSidebarCollapseButton"] button, [data-testid="stSidebarHeader"] button, button[aria-label="Close sidebar"], button[aria-label="Cerrar barra lateral"]');
+                    if (btn) {{
+                        btn.click();
+                        return;
+                    }}
+                    // 2. Simular toque en el lado derecho de la pantalla (donde cierras manualmente)
+                    const x = win.innerWidth - 15;
+                    const y = Math.floor(win.innerHeight / 2);
+                    const elDerecha = doc.elementFromPoint(x, y);
+                    if (elDerecha && !sidebar.contains(elDerecha)) {{
+                        elDerecha.dispatchEvent(new MouseEvent('mousedown', {{ bubbles: true, clientX: x, clientY: y }}));
+                        elDerecha.dispatchEvent(new MouseEvent('mouseup', {{ bubbles: true, clientX: x, clientY: y }}));
+                        elDerecha.click();
+                    }}
                 }}
             }}
         }}
-        setTimeout(ocultarMenu, 80);
-        setTimeout(ocultarMenu, 250);
+        setTimeout(cerrarMenuCelular, 120);
+        setTimeout(cerrarMenuCelular, 350);
     }})();
     </script>
     """, height=0)
-
 
 
 
