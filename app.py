@@ -548,7 +548,7 @@ if mod == "Semáforo de Posiciones":
         <span style="background: rgba(255,255,255,0.18); padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600;">✨ Cierre 2026 • Rumbo al 2027</span>
         <h2 style="margin: 6px 0 4px 0; font-size: 20px; font-weight: 800;">🎉 ¡Feliz Año Nuevo 2027, Equipo! 🎉</h2>
         <p style="margin: 0 auto; max-width: 720px; font-size: 12.5px; line-height: 1.4; color: #E0F2FE;">
-          Gracias por su enorme compromiso y la gran labor realizada en cada ruta y cierre este 2026. ¡Sigamos conquistando nuevas metas juntos este 2027!
+          Gracias estimado Gestor por su enorme compromiso y la gran labor realizada en cada ruta y cierre este 2026. ¡Sigamos conquistando nuevas metas juntos este 2027!
         </p>
       </div>
       <div style="padding: 12px 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; background: #F8FAFC;">
