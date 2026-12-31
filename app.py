@@ -339,8 +339,10 @@ with st.sidebar:
             ("💰 Simulador de Comisiones", "Comisiones")
         ]:
             if not busq_menu or busq_menu.lower() in etiq.lower():
-                if st.button(etiq, key=f"btn_{clv}", use_container_width=True):
-                    st.session_state.modulo_activo = clv
+            if st.button(etiq, key=f"btn_{clv}", use_container_width=True):
+                st.session_state.modulo_activo = clv
+                st.session_state.cerrar_menu_movil = True
+
 
     hoy = (datetime.utcnow() - timedelta(hours=4)).date()
     ultimo_dia = calendar.monthrange(hoy.year, hoy.month)[1]
@@ -372,13 +374,20 @@ with st.sidebar:
                         f.write(arch.getbuffer())
                 st.cache_data.clear()
                 st.rerun()
-        with st.expander("🔑 Restablecer clave de gestor"):
+        with st.expander("🔑 Restablecer clave de usuario"):
             claves_act = cargar_claves()
             col_g = dim_gestores.columns[1]
-            lista_gestores = sorted(dim_gestores[col_g].dropna().astype(str).str.strip().str.upper().unique().tolist())
-            
-            if lista_gestores:
-                gestor_sel = st.selectbox("Selecciona el gestor:", lista_gestores, key="sel_reset_clave")
+            usuarios_set = set(dim_gestores[col_g].dropna().astype(str).str.strip().str.upper())
+            col_prof = next((c for c in dim_gestores.columns if "PROF" in str(c).upper() or "SUP" in str(c).upper()), None)
+            if col_prof:
+                usuarios_set.update(dim_gestores[col_prof].dropna().astype(str).str.strip().str.upper())
+            usuarios_set.update(["ROOS", "ARTUR"])
+            usuarios_set.discard("")
+            usuarios_set.discard("NAN")
+            lista_usuarios = sorted(usuarios_set)
+
+            if lista_usuarios:
+                gestor_sel = st.selectbox("Selecciona el usuario:", lista_usuarios, key="sel_reset_clave")
                 tiene_personalizada = gestor_sel in claves_act
                 st.caption("Estado: Clave personalizada" if tiene_personalizada else "Estado: Usando clave por defecto (1234)")
                 if st.button("Restablecer a 1234", key="btn_reset_clave", use_container_width=True):
@@ -388,7 +397,8 @@ with st.sidebar:
                             json.dump(claves_act, f, indent=2)
                     st.success(f"Clave de {gestor_sel} restablecida a 1234.")
             else:
-                st.info("No hay gestores cargados.")
+                st.info("No hay usuarios cargados.")
+
 
     
     with st.expander("🔑 Cambiar Contraseña"):
