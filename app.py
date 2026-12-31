@@ -551,6 +551,29 @@ if col_f_mes and not v_filt.empty:
     _dt_mes = pd.to_datetime(v_filt[col_f_mes], format="mixed", dayfirst=True, errors="coerce")
     v_filt = v_filt[_dt_mes.dt.to_period("M") == (pd.Timestamp.utcnow() - pd.Timedelta(hours=4)).to_period("M")].copy()
 
+
+#para desplegar automaticamente el menu a la izquierda
+if st.session_state.get("cerrar_menu_movil", False):
+    st.session_state.cerrar_menu_movil = False
+    components.html("""
+    <script>
+    setTimeout(function() {
+        const doc = window.parent.document;
+        if (window.parent.innerWidth <= 768) {
+            const btnCerrar = doc.querySelector(
+                '[data-testid="stSidebarCollapseButton"] button, ' +
+                '[data-testid="stSidebarHeader"] button, ' +
+                '[data-testid="stSidebar"] button[aria-label*="Close"], ' +
+                'section[data-testid="stSidebar"] button'
+            );
+            if (btnCerrar) { btnCerrar.click(); }
+        }
+    }, 200);
+    </script>
+    """, height=0)
+
+
+
 if mod == "Semáforo de Posiciones":
 
 
