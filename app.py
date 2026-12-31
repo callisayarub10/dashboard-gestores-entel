@@ -10,6 +10,8 @@ import plotly.express as px
 import plotly.graph_objects as go
 from etl_estrella import cargar_esquema_estrella, CARPETA_DATOS
 
+import streamlit.components.v1 as components
+
 st.set_page_config(page_title="Gestor Reportes - ENTEL La Paz", layout="wide", page_icon="📊")
 
 st.markdown("""
@@ -536,6 +538,89 @@ if col_f_mes and not v_filt.empty:
     v_filt = v_filt[_dt_mes.dt.to_period("M") == (pd.Timestamp.utcnow() - pd.Timedelta(hours=4)).to_period("M")].copy()
 
 if mod == "Semáforo de Posiciones":
+
+    # --- BANNER TEMPORAL AÑO NUEVO 2027 (Quitar en enero) ---
+    components.html("""
+    <div id="ny-card" onclick="lanzarFuegos()" style="cursor:pointer; font-family: 'Segoe UI', sans-serif; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 25px rgba(36,14,82,0.18); background: #FFFFFF; border: 1px solid #E2E8F0; margin-bottom: 10px; position: relative;">
+      <canvas id="fw-canvas" style="position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index:10;"></canvas>
+      <div style="background: linear-gradient(90deg, #1E1B4B 0%, #3B1C78 50%, #0284C7 100%); padding: 22px 20px; text-align: center; color: #FFFFFF;">
+        <span style="background: rgba(255,255,255,0.18); padding: 4px 14px; border-radius: 20px; font-size: 12px; font-weight: 600;">✨ Cierre de Gestión 2026 • Rumbo al 2027</span>
+        <h2 style="margin: 10px 0 6px 0; font-size: 26px; font-weight: 800; letter-spacing: 0.5px;">🎉 ¡Feliz Año Nuevo 2027, Equipo! 🎉</h2>
+        <p style="margin: 0 auto; max-width: 720px; font-size: 14px; line-height: 1.5; color: #E0F2FE;">
+          Gracias por su enorme compromiso, esfuerzo diario y la gran labor realizada en cada ruta y cierre durante todo este 2026. ¡Sigamos conquistando nuevas metas juntos este 2027!
+        </p>
+      </div>
+      <div style="padding: 18px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 18px; background: #F8FAFC;">
+        <div style="background: linear-gradient(135deg, #1E1B4B, #312E81); color: #FACC15; padding: 14px 22px; border-radius: 12px; text-align: center; border: 1px solid #4338CA;">
+          <div style="font-size: 24px; font-weight: 900; letter-spacing: 2px; border: 2px solid #FACC15; border-radius: 8px; padding: 4px 14px;">2027</div>
+          <div style="font-size: 11px; color: #CBD5E1; margin-top: 8px;">👆 Clic aquí para lanzar fuegos artificiales</div>
+        </div>
+        <div style="display: flex; gap: 10px; text-align: center;">
+          <div style="background:#FFF; border:1px solid #E2E8F0; border-radius:10px; padding:10px 16px; min-width:68px; box-shadow:0 2px 6px rgba(0,0,0,0.04);">
+            <div id="cd-h" style="font-size:24px; font-weight:800; color:#3B1C78;">00</div>
+            <div style="font-size:11px; color:#64748B;">Horas</div>
+          </div>
+          <div style="background:#FFF; border:1px solid #E2E8F0; border-radius:10px; padding:10px 16px; min-width:68px; box-shadow:0 2px 6px rgba(0,0,0,0.04);">
+            <div id="cd-m" style="font-size:24px; font-weight:800; color:#3B1C78;">00</div>
+            <div style="font-size:11px; color:#64748B;">Minutos</div>
+          </div>
+          <div style="background:#FFF; border:1px solid #E2E8F0; border-radius:10px; padding:10px 16px; min-width:68px; box-shadow:0 2px 6px rgba(0,0,0,0.04);">
+            <div id="cd-s" style="font-size:24px; font-weight:800; color:#0284C7;">00</div>
+            <div style="font-size:11px; color:#64748B;">Segundos</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      function actualizarReloj() {
+        const meta = new Date("2027-01-01T00:00:00-04:00").getTime();
+        const ahora = new Date().getTime();
+        const diff = Math.max(0, meta - ahora);
+        const h = Math.floor(diff / (1000 * 60 * 60));
+        const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+        const s = Math.floor((diff % (1000 * 60)) / 1000);
+        document.getElementById("cd-h").innerText = String(h).padStart(2, "0");
+        document.getElementById("cd-m").innerText = String(m).padStart(2, "0");
+        document.getElementById("cd-s").innerText = String(s).padStart(2, "0");
+      }
+      setInterval(actualizarReloj, 1000);
+      actualizarReloj();
+
+      const canvas = document.getElementById("fw-canvas");
+      const ctx = canvas.getContext("2d");
+      let particles = [];
+      function lanzarFuegos() {
+        canvas.width = canvas.offsetWidth;
+        canvas.height = canvas.offsetHeight;
+        const colors = ["#FACC15", "#38BDF8", "#F472B6", "#A78BFA", "#34D399"];
+        for (let b = 0; b < 3; b++) {
+          const cx = Math.random() * canvas.width;
+          const cy = Math.random() * (canvas.height * 0.6);
+          for (let i = 0; i < 35; i++) {
+            const ang = (Math.PI * 2 * i) / 35;
+            const spd = 1.5 + Math.random() * 3;
+            particles.push({x: cx, y: cy, vx: Math.cos(ang)*spd, vy: Math.sin(ang)*spd, alpha: 1, color: colors[Math.floor(Math.random()*colors.length)]});
+          }
+        }
+      }
+      function animar() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach((p, idx) => {
+          p.x += p.vx; p.y += p.vy; p.vy += 0.04; p.alpha -= 0.018;
+          ctx.globalAlpha = Math.max(0, p.alpha);
+          ctx.fillStyle = p.color;
+          ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI * 2); ctx.fill();
+          if (p.alpha <= 0) particles.splice(idx, 1);
+        });
+        requestAnimationFrame(animar);
+      }
+      animar();
+      setTimeout(lanzarFuegos, 600);
+    </script>
+    """, height=265)
+
+# hasta aqui el banner de año nuevo luego debemos quitarlo
+    
 
     p_solo_inst = p_filt.copy()
     if not p_solo_inst.empty:
