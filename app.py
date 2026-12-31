@@ -109,10 +109,15 @@ ARCHIVO_HISTORICO = os.path.join(CARPETA_DATOS, "historico_ventas.csv")
 @st.cache_resource
 def obtener_libro_gs():
     try:
-        gc = gspread.service_account_from_dict(dict(st.secrets["gcp_service_account"]))
+        creds = dict(st.secrets["gcp_service_account"])
+        if "private_key" in creds:
+            creds["private_key"] = creds["private_key"].replace("\\n", "\n")
+        gc = gspread.service_account_from_dict(creds)
         return gc.open_by_key(st.secrets["sheet_id"])
-    except Exception:
+    except Exception as e:
+        st.sidebar.error(f"Error conexión Google Sheets: {e}")
         return None
+
 
 def gs_leer_df(nombre_hoja):
     sh = obtener_libro_gs()
