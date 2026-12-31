@@ -341,7 +341,7 @@ with st.sidebar:
             if not busq_menu or busq_menu.lower() in etiq.lower():
                 if st.button(etiq, key=f"btn_{clv}", use_container_width=True):
                     st.session_state.modulo_activo = clv
-                    st.session_state.cerrar_menu_movil = True
+                    st.session_state.cerrar_menu_movil = st.session_state.get("cerrar_menu_movil", 0) + 1
 
 
     hoy = (datetime.utcnow() - timedelta(hours=4)).date()
@@ -553,24 +553,29 @@ if col_f_mes and not v_filt.empty:
 
 
 #para desplegar automaticamente el menu a la izquierda
-if st.session_state.get("cerrar_menu_movil", False):
-    st.session_state.cerrar_menu_movil = False
-    components.html("""
+seq_cerrar = st.session_state.get("cerrar_menu_movil", 0)
+if seq_cerrar > 0:
+    st.session_state.cerrar_menu_movil = 0
+    components.html(f"""
     <script>
-    setTimeout(function() {
+    // seq: {seq_cerrar}
+    function cerrarSidebarMovil() {{
         const doc = window.parent.document;
-        if (window.parent.innerWidth <= 768) {
+        if (window.parent.innerWidth <= 768) {{
             const btnCerrar = doc.querySelector(
                 '[data-testid="stSidebarCollapseButton"] button, ' +
                 '[data-testid="stSidebarHeader"] button, ' +
                 '[data-testid="stSidebar"] button[aria-label*="Close"], ' +
                 'section[data-testid="stSidebar"] button'
             );
-            if (btnCerrar) { btnCerrar.click(); }
-        }
-    }, 200);
+            if (btnCerrar) {{ btnCerrar.click(); }}
+        }}
+    }}
+    setTimeout(cerrarSidebarMovil, 100);
+    setTimeout(cerrarSidebarMovil, 300);
     </script>
     """, height=0)
+
 
 
 
