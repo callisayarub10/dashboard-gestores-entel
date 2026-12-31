@@ -261,6 +261,10 @@ if "autenticado" not in st.session_state:
 if not st.session_state.autenticado:
     validar_token_sesion()
 
+if "cerrar_menu_movil" not in st.session_state:
+    st.session_state.cerrar_menu_movil = False
+
+
 if "modulo_activo" not in st.session_state:
     st.session_state.modulo_activo = "Semáforo de Posiciones"
 if not st.session_state.autenticado:
