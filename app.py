@@ -1,4 +1,4 @@
-import os
+    import os
 import io
 import re
 import math
@@ -132,7 +132,7 @@ def gs_leer_df(nombre_hoja):
 
 def gs_escribir_df(nombre_hoja, df):
     sh = obtener_libro_gs()
-    if not sh or df is None or df.empty:
+    if not sh or df is None or (isinstance(df, pd.DataFrame) and df.empty) or len(df) == 0:
         return
     try:
         ws = sh.worksheet(nombre_hoja)
@@ -452,7 +452,11 @@ with st.sidebar:
                 gs_escribir_df("Conectadas", f_v)
                 gs_escribir_df("Pendientes", f_p)
                 gs_escribir_df("Mora", f_m)
-                gs_escribir_df("Historico", f_h)
+            if isinstance(f_h, pd.DataFrame):
+            gs_escribir_df("Historico", f_h)
+            elif f_h:
+            gs_escribir_df("Historico", pd.DataFrame(f_h))
+
 
                 st.rerun()
         with st.expander("🔑 Restablecer clave de usuario"):
