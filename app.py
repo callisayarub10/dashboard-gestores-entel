@@ -453,9 +453,9 @@ with st.sidebar:
                 gs_escribir_df("Pendientes", f_p)
                 gs_escribir_df("Mora", f_m)
             if isinstance(f_h, pd.DataFrame):
-            gs_escribir_df("Historico", f_h)
+                gs_escribir_df("Historico", f_h)
             elif f_h:
-            gs_escribir_df("Historico", pd.DataFrame(f_h))
+                gs_escribir_df("Historico", pd.DataFrame(f_h))
 
 
                 st.rerun()
