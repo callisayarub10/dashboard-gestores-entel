@@ -452,12 +452,11 @@ with st.sidebar:
                 gs_escribir_df("Conectadas", f_v)
                 gs_escribir_df("Pendientes", f_p)
                 gs_escribir_df("Mora", f_m)
-        if hasattr(f_h, "empty"):
-            gs_escribir_df("Historico", f_h)
-
-
+                if hasattr(f_h, "empty"):
+                    gs_escribir_df("Historico", f_h)
 
                 st.rerun()
+            
         with st.expander("🔑 Restablecer clave de usuario"):
             claves_act = cargar_claves()
             col_g = dim_gestores.columns[1]
