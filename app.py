@@ -633,8 +633,7 @@ mod = st.session_state.modulo_activo
 col_f_mes = next((c for c in v_filt.columns if "INSTALACI" in str(c).upper()), next((c for c in v_filt.columns if "FECHA" in str(c).upper()), None))
 if col_f_mes and not v_filt.empty:
     _dt_mes = pd.to_datetime(v_filt[col_f_mes], format="mixed", dayfirst=True, errors="coerce")
-    v_filt = v_filt[_dt_mes.dt.to_period("M") == (pd.Timestamp.utcnow() - pd.Timedelta(hours=4)).to_period("M")].copy()
-
+    v_filt = v_filt[_dt_mes.dt.to_period("M") == (pd.Timestamp.utcnow() - pd.Timedelta(hours=4) - pd.Timedelta(days=1)).to_period("M")].copy()
 
 #para desplegar automaticamente el menu a la izquierda
 if st.session_state.get("cerrar_menu_movil", False):
@@ -1261,7 +1260,7 @@ elif mod == "Historico MTD":
                 meses_nombre = {1: "Ene", 2: "Feb", 3: "Mar", 4: "Abr", 5: "May", 6: "Jun", 7: "Jul", 8: "Ago", 9: "Sep", 10: "Oct", 11: "Nov", 12: "Dic"}
                 col_gest = "GESTOR" if "GESTOR" in hist_f.columns else "EDV_LIMPIO"
                 if not validos.empty:
-                    mes_actual_bo = (pd.Timestamp.utcnow() - pd.Timedelta(hours=4)).to_period("M")
+                    mes_actual_bo = (pd.Timestamp.utcnow() - pd.Timedelta(hours=4) - pd.Timedelta(days=1)).to_period("M")
                     validos["PERIODO_M"] = validos["DT"].dt.to_period("M")
                     periodos_ord = sorted([p for p in validos["PERIODO_M"].unique() if p < mes_actual_bo], reverse=True)
                     if periodos_ord:
